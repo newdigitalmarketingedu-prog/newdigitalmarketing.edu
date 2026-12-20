@@ -5016,13 +5016,13 @@ function pinta(i,r){const b=document.body;if(!b)return;[$('slogo'),$('llogo')].f
 let turno=0;
 async function aplica(i){const my=++turno;if(especial(i)||!LG[i]){pinta(i,null);return}const r=infoSync(LG[i]);pinta(i,r);const r2=await info(LG[i]);if(my===turno&&JSON.stringify(r2)!==JSON.stringify(r))pinta(i,r2)}
 /* del logo se toma solo el escudo (la primera figura, sin el texto) y se cuadra en 64×64; si es blanco, va sobre el color de la institución */
-function escudo(im){const W0=im.naturalWidth||64,H0=im.naturalHeight||64,k=Math.min(1,200/Math.max(W0,H0)),W=Math.max(1,Math.round(W0*k)),H=Math.max(1,Math.round(H0*k));
+function escudo(im){const W0=im.naturalWidth||64,H0=im.naturalHeight||64,k=Math.min(1,420/Math.max(W0,H0)),W=Math.max(1,Math.round(W0*k)),H=Math.max(1,Math.round(H0*k));
  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,W,H);const d=x.getImageData(0,0,W,H).data;
  const px=i=>[d[i*4],d[i*4+1],d[i*4+2],d[i*4+3]],cs=[0,W-1,(H-1)*W,H*W-1].map(px),liso=cs.every(q=>q[3]>200&&Math.min(q[0],q[1],q[2])>215);
  const fondo=liso?cs[0]:null,lleno=i=>{if(d[i*4+3]<40)return false;if(!fondo)return true;return Math.abs(d[i*4]-fondo[0])+Math.abs(d[i*4+1]-fondo[1])+Math.abs(d[i*4+2]-fondo[2])>45};
  /* 1) máscara de tinta y 2) se engrosa un poco para unir las piezas del escudo (sin unirlo al texto) */
  const M=new Uint8Array(W*H);for(let i=0;i<W*H;i++)M[i]=lleno(i)?1:0;
- const R=Math.max(1,Math.round(Math.max(W,H)*.012)),D=new Uint8Array(W*H);
+ const R=Math.max(1,Math.round(Math.max(W,H)*.005)),D=new Uint8Array(W*H);
  for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++)if(M[y*W+xx])for(let dy=-R;dy<=R;dy++){const yy=y+dy;if(yy<0||yy>=H)continue;for(let dx=-R;dx<=R;dx++){const x2=xx+dx;if(x2>=0&&x2<W)D[yy*W+x2]=1}}
  /* 3) figuras separadas (componentes conectados) */
  const lab=new Int32Array(W*H),B=[];let n=0;const st=[];
@@ -5037,12 +5037,22 @@ function escudo(im){const W0=im.naturalWidth||64,H0=im.naturalHeight||64,k=Math.
  cand.sort((a,b)=>caja(b)-caja(a));let sel=cand[0]||{x0:0,y0:0,x1:W-1,y1:H-1};
  /* logo de solo letras (sin escudo, p. ej. «NDM»): se toma la palabra completa, no una letra */
  if(cand[0]){const h=b=>b.y1-b.y0+1,fila=B.filter(o=>h(o)>=h(sel)*.6&&h(o)<=h(sel)*1.5&&Math.min(o.y1,sel.y1)-Math.max(o.y0,sel.y0)>h(sel)*.5);
-  if(fila.length>=3){const u={x0:Math.min(...fila.map(o=>o.x0)),y0:Math.min(...fila.map(o=>o.y0)),x1:Math.max(...fila.map(o=>o.x1)),y1:Math.max(...fila.map(o=>o.y1)),area:0};B.push(u);sel=u}}
+  const fs=fila.slice().sort((p,q)=>p.x0-q.x0),junto=fs.every((o,j)=>!j||o.x0-fs[j-1].x1<h(sel)*.35);
+  const letra=o=>o.area/caja(o)<.4&&h(o)>=h(sel)*.85&&h(o)<=h(sel)*1.18;
+  if(fila.length>=3&&fila.every(letra)||fila.length===2&&junto&&fila.every(letra)){const u={x0:Math.min(...fila.map(o=>o.x0)),y0:Math.min(...fila.map(o=>o.y0)),x1:Math.max(...fila.map(o=>o.x1)),y1:Math.max(...fila.map(o=>o.y1)),area:0,cut:1};B.push(u);sel=u}}
  /* si el texto rodea al escudo (dentro de su caja), se queda todo junto */
- let xs=W,ys=H,xe=-1,ye=-1;for(let y=sel.y0;y<=sel.y1;y++)for(let xx=sel.x0;xx<=sel.x1;xx++){const i=y*W+xx;if(M[i]&&lab[i]===B.indexOf(sel)+1||M[i]&&(lab[i]&&(()=>{const o=B[lab[i]-1];return o.x0>=sel.x0&&o.x1<=sel.x1&&o.y0>=sel.y0&&o.y1<=sel.y1})())){if(xx<xs)xs=xx;if(xx>xe)xe=xx;if(y<ys)ys=y;if(y>ye)ye=y}}
+ /* si el escudo quedó pegado al texto (caja muy ancha o muy alta), se separa por la franja vacía entre ambos */
+ const corta=(b,hor)=>{const a0=hor?b.x0:b.y0,a1=hor?b.x1:b.y1,P=[];for(let q=a0;q<=a1;q++){let s=0;for(let r=(hor?b.y0:b.x0);r<=(hor?b.y1:b.x1);r++){if(M[hor?r*W+q:q*W+r])s++}P.push(s)}
+  const gapMin=Math.max(2,Math.round((hor?W:H)*.008)),seg=[];let s0=-1,gap=0;for(let q=0;q<P.length;q++){if(P[q]){if(s0<0)s0=q;gap=0}else if(s0>=0){gap++;if(gap>=gapMin){seg.push([s0,q-gap]);s0=-1;gap=0}}}if(s0>=0)seg.push([s0,P.length-1-gap]);
+  if(seg.length<2)return b;const bx=seg.map(([u,v])=>{let lo=1e9,hi=-1;for(let q=u;q<=v;q++)for(let r=(hor?b.y0:b.x0);r<=(hor?b.y1:b.x1);r++)if(M[hor?r*W+a0+q:(a0+q)*W+r]){if(r<lo)lo=r;if(r>hi)hi=r}
+   const o=hor?{x0:a0+u,x1:a0+v,y0:lo,y1:hi}:{y0:a0+u,y1:a0+v,x0:lo,x1:hi};o.area=P.slice(u,v+1).reduce((x,y)=>x+y,0);return o});
+  const ok=bx.filter(o=>asp(o)>=.45&&asp(o)<=1.9);if(!ok.length)return b;ok.sort((x,y)=>caja(y)-caja(x));const m=ok[0];if(caja(m)<caja(b)*.12)return b;m.cut=1;B.push(m);return m};
+ if(!sel.cut){if(asp(sel)>1.9)sel=corta(sel,true);else if(asp(sel)<.45)sel=corta(sel,false)}
+ let xs=W,ys=H,xe=-1,ye=-1;for(let y=sel.y0;y<=sel.y1;y++)for(let xx=sel.x0;xx<=sel.x1;xx++){const i=y*W+xx;if(M[i]&&(sel.cut||lab[i]===B.indexOf(sel)+1)||M[i]&&(lab[i]&&(()=>{const o=B[lab[i]-1];return o.x0>=sel.x0&&o.x1<=sel.x1&&o.y0>=sel.y0&&o.y1<=sel.y1})())){if(xx<xs)xs=xx;if(xx>xe)xe=xx;if(y<ys)ys=y;if(y>ye)ye=y}}
  if(xe<0){xs=0;ys=0;xe=W-1;ye=H-1}
  let m=0,L=0;for(let y=ys;y<=ye;y++)for(let xx=xs;xx<=xe;xx++){const i=y*W+xx;if(M[i]){m++;L+=(.2126*d[i*4]+.7152*d[i*4+1]+.0722*d[i*4+2])/255}}
- const blanco=m&&L/m>.82,o=document.createElement('canvas');o.width=o.height=64;const g=o.getContext('2d');
+ let cl=0;for(let y=ys;y<=ye;y++)for(let xx=xs;xx<=xe;xx++){const i=y*W+xx;if(M[i]&&Math.min(d[i*4],d[i*4+1],d[i*4+2])>200)cl++}
+ const blanco=m&&L/m>.82&&cl/m>.7,o=document.createElement('canvas');o.width=o.height=64;const g=o.getContext('2d');
  if(blanco){g.fillStyle=getComputedStyle(document.body).getPropertyValue('--red').trim()||'#d21213';const r=14;g.beginPath();g.moveTo(r,0);g.arcTo(64,0,64,64,r);g.arcTo(64,64,0,64,r);g.arcTo(0,64,0,0,r);g.arcTo(0,0,64,0,r);g.fill()}
  /* se recorta del logo original (no del reducido) para que el ícono salga nítido */
  const bw=xe-xs+1,bh=ye-ys+1,pad=blanco?8:1,s=Math.min((64-pad*2)/bw,(64-pad*2)/bh);g.imageSmoothingQuality='high';g.drawImage(im,xs/k,ys/k,bw/k,bh/k,(64-bw*s)/2,(64-bh*s)/2,bw*s,bh*s);return o.toDataURL('image/png')}
@@ -5140,11 +5150,14 @@ window.ndmClaveOk=async function(oblig){const a=cuenta(S.user),pa=$('pw_a').valu
  if(pn!==pr){er.textContent='Las dos contraseñas nuevas no coinciden.';return}
  if(pn===pa||pn===dni||pn.toLowerCase()===String(a.u).toLowerCase()){er.textContent='Elige una contraseña distinta a la actual, a tu usuario y a tu DNI.';return}
  a.p=await hashPw(pn);a.pwT=Date.now();delete a.tmp;try{saveAcc();DIRTY=Date.now()+8000;saveNow(true)}catch(e){}try{logEv('c','Cambió su contraseña')}catch(e){}ndmClaveX();toast('Contraseña actualizada.')};
-/* opción «Cambiar contraseña» en el pie del menú */
-setInterval(()=>{const f=$('sbft');if(!f||!S.user||$('sb_pw'))return;const b=document.createElement('button');b.id='sb_pw';b.type='button';b.className='sbpw';b.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Cambiar contraseña';b.onclick=()=>ndmClave(false);f.appendChild(b)},1000);
+/* «Cambiar contraseña» va en Configuración y Usuarios › Cuentas (no en el menú lateral) */
 /* Admin: restablecer la contraseña de un usuario (ya nadie puede leerla, solo cambiarla) */
 setInterval(()=>{if(S.user&&isAdm(S.user)&&ACC.some(x=>inInst(x)&&x.p&&!esHash(x.p)))barrido()},60000);
-const vc=V.config;V.config=function(){vc.apply(this,arguments);if(!isAdm(S.user))return;const L2=ACC.filter(x=>inInst(x)&&x.u!==S.user);if(!L2.length)return;const d=document.createElement('div');d.className='card';d.style.marginTop='12px';
+const vc=V.config;V.config=function(){vc.apply(this,arguments);
+ const h=[...document.querySelectorAll('#view h3')].find(x=>/Cuentas de acceso/.test(x.textContent));
+ if(h&&!$('cfg_pw')){const w=document.createElement('div');w.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px';h.parentNode.insertBefore(w,h);w.appendChild(h);h.style.margin='0';
+  w.insertAdjacentHTML('beforeend','<button id="cfg_pw" class="btn g" type="button" onclick="ndmClave(false)" style="display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Cambiar mi contraseña</button>')}
+ if(!isAdm(S.user))return;const L2=ACC.filter(x=>inInst(x)&&x.u!==S.user);if(!L2.length)return;const d=document.createElement('div');d.className='card';d.style.marginTop='12px';
  d.innerHTML=`<h3>Restablecer contraseña de un usuario</h3><p class="note">Por seguridad las contraseñas se guardan cifradas y nadie puede verlas. Si un usuario la olvidó, asígnale una nueva; al entrar se le pedirá cambiarla.</p><div class="grid k2"><div><label>Usuario</label><select id="rs_u">${L2.map(x=>`<option>${esc(x.u)}</option>`).join('')}</select></div><div><label>Nueva contraseña temporal</label><input id="rs_p" type="password" autocomplete="new-password"></div></div><button class="btn" onclick="ndmResetPw()">Restablecer</button>`;
  const v=$('view');v.insertBefore(d,v.children[1]||null)};
 window.ndmResetPw=async function(){const u=$('rs_u').value,p=$('rs_p').value,a=ACC.find(x=>inInst(x)&&x.u===u);if(!a)return;if(p.length<6){alert('Usa al menos 6 caracteres.');return}
@@ -5157,10 +5170,6 @@ try{if(sessionStorage.getItem('ndm:idle')){sessionStorage.removeItem('ndm:idle')
 })();
 </script>
 <style>
-#sbft button.sbpw{display:flex;align-items:center;gap:6px;margin:8px auto 0;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.14);color:inherit;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
-#ndm_pw .pwx{position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:50%;border:0;background:#f1f2f6;color:#555;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
-#ndm_pw .pwx:hover{background:#e3e5ec;color:#111}
-#sbft button.sbpw:hover{background:rgba(255,255,255,.28)}
 </style>
 
 </body>
