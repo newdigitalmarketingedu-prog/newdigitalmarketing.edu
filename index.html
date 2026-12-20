@@ -1163,7 +1163,7 @@ function addTeam(){const n=$('tn').value.trim(),c=$('tc').value.trim(),u=$('tu')
  ACC.push({u,p,rol:c,ed:$('te').checked,inst:SL[S.inst||0]});S.users.push([n,c,u]);PERM[u]=ALLK().slice(0,3);saveAcc();saveNow(true);logEv('c','Creó al usuario '+u);V.config()}
 V.config=function(){const adm=isAdm(S.user);
  const rows=MODS.map(m=>`<tr><td>${m[1]}</td>${ACC.filter(inInst).map(a=>`<td style="text-align:center"><input type="checkbox" style="width:auto" ${(PERM[a.u]||[]).includes(m[0])?'checked':''} ${!adm||(isAdm(a.u)&&m[0]==='config')?'disabled':''} onchange="togPerm('${a.u}','${m[0]}',this.checked)"></td>`).join('')}</tr>`).join('');
- $('view').innerHTML=`<div class="card scroll"><h3>Cuentas de acceso</h3><table><tr><th>Usuario</th><th>Contraseña</th><th>Rol</th><th>Puede editar</th><th>Módulos</th><th></th></tr>${ACC.map((a,i)=>!inInst(a)?'':`<tr><td><b>${a.u}</b>${a.u===S.user?' <span class="tag ok">Sesión actual</span>':''}</td><td>••••••</td><td>${a.rol}</td><td><input type="checkbox" style="width:auto" ${a.ed?'checked':''} ${!adm||isAdm(a.u)?'disabled':''} onchange="setEd(${i},this.checked)"> <span class="tag ${a.ed?'ok':'wn'}">${a.ed?'Edita':'Solo lectura'}</span></td><td>${(PERM[a.u]||[]).length} de ${MODS.length}</td><td>${adm&&!isAdm(a.u)&&a.u!==S.user?`<button class="btn g" title="Eliminar usuario" onclick="delAcc(${i})">✖</button>`:''}</td></tr>`).join('')}</table><p class="note">Quien puede editar ve los íconos ✏️ y ✖ en cada módulo; quien no, solo lee. Solo Admin cambia estos permisos.</p></div>
+ $('view').innerHTML=`<div class="card scroll"><h3>Cuentas de acceso</h3><table><tr><th>Usuario</th><th>Contraseña</th><th>Rol</th><th>Puede editar</th><th>Módulos</th><th></th></tr>${ACC.map((a,i)=>!inInst(a)?'':`<tr><td><b>${a.u}</b>${a.u===S.user?' <span class="tag ok">Sesión actual</span>':''}</td><td>${window.ndmPwCell?ndmPwCell(a):'••••••'}</td><td>${a.rol}</td><td><input type="checkbox" style="width:auto" ${a.ed?'checked':''} ${!adm||isAdm(a.u)?'disabled':''} onchange="setEd(${i},this.checked)"> <span class="tag ${a.ed?'ok':'wn'}">${a.ed?'Edita':'Solo lectura'}</span></td><td>${(PERM[a.u]||[]).length} de ${MODS.length}</td><td>${adm&&!isAdm(a.u)&&a.u!==S.user?`<button class="btn g" title="Eliminar usuario" onclick="delAcc(${i})">✖</button>`:''}</td></tr>`).join('')}</table><p class="note">Quien puede editar ve los íconos ✏️ y ✖ en cada módulo; quien no, solo lee. Solo Admin cambia estos permisos.</p></div>
  <div class="card scroll" style="margin-top:12px"><h3>Módulos habilitados por usuario</h3>${adm?'':'<p class="note">Solo el usuario Admin puede cambiar estos permisos.</p>'}<table><tr><th>Módulo</th>${ACC.filter(inInst).map(a=>`<th style="text-align:center">${a.u}</th>`).join('')}</tr>${rows}</table></div>
  <div class="card scroll" style="margin-top:12px"><h3>Equipo de la institución</h3><table><tr><th>Nombre</th><th>Cargo</th><th>Usuario</th><th>Edición</th></tr>${S.users.map((u,i)=>`<tr><td>${ec('users',i,0)||u[0]}</td><td>${ec('users',i,1)||u[1]}</td><td>${ec('users',i,2)||u[2]||'—'}</td><td style="white-space:nowrap">${pen('users',i)}</td></tr>`).join('')}</table>
  ${adm?`<h3 style="margin-top:14px">Agregar integrante y crear su usuario</h3><div class="grid k2"><div><label>Nombre</label><input id="tn"><label>Cargo</label><input id="tc"></div><div><label>Usuario</label><input id="tu"><label>Contraseña</label><input id="tp" type="password"></div></div><div class="row"><label style="margin:0"><input type="checkbox" id="te" style="width:auto"> Puede editar</label></div><button class="btn" onclick="addTeam()">Crear usuario</button>`:''}</div>
@@ -1945,6 +1945,7 @@ const fD=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}))?$/.exec(s||'');
 /* los grados de la versión anterior (solo 1.º a 3.º de secundaria) se completan de 3 años a 5.º de secundaria */
 const OLDG='1.º de secundaria|2.º de secundaria|3.º de secundaria';
 const L=k=>{if(k==='docentes'&&!Array.isArray(S.docentes))S.docentes=docSeed();if(k==='colaboradores'&&!Array.isArray(S.colaboradores))S.colaboradores=colSeed();if(k==='pagos'&&!Array.isArray(S.pagos))S.pagos=pagSeed();if(k==='tareas'&&!Array.isArray(S.tareas))S.tareas=tarSeed();if(k==='horarios'&&!Array.isArray(S.horarios))S.horarios=horSeed();let a=S[k]=Array.isArray(S[k])?S[k]:[];if(k==='alumnos')sepSeccion(a);if(k==='grados'&&a.length===3&&a.map(x=>x.n).join('|')===OLDG)a=S[k]=cp(EJ.grados);return a};
+window.ndmL=L;
 const alumnos=()=>L('alumnos').map(a=>a.n).filter(Boolean);
 const cursos=()=>L('cursos').map(c=>c.n).filter(Boolean);
 const uniq=a=>[...new Set(a.filter(Boolean))];
@@ -3706,7 +3707,7 @@ const AQ={q:''};
 window.ndmAuQ=function(v){AQ.q=v;const t=$('au_tb');if(t)t.innerHTML=autoTabla()};
 const autoTabla=()=>{const adm=isAdm(S.user),q=sinTilde(AQ.q||''),A=ACC.filter(a=>inInst(a)&&a.ref).filter(a=>!q||sinTilde((a.nom||'')+' '+a.u+' '+(TIPO1[a.tipo]||'')).includes(q)).sort((x,y)=>(NUEVOS.has(y.u)-NUEVOS.has(x.u))||String(x.tipo).localeCompare(String(y.tipo))||String(x.nom).localeCompare(String(y.nom),'es'));
  if(!A.length)return '<p class="note">Aún no hay usuarios creados automáticamente. Se crean al agregar un alumno, un padre de familia (con su DNI) o un docente.</p>';
- return `<table><tr><th>Nombre</th><th>Tipo</th><th>Usuario</th><th>Contraseña</th></tr>${A.map(a=>`<tr><td>${esc(a.nom||'—')}${NUEVOS.has(a.u)?' <span class="tag ok">Nuevo</span>':''}</td><td>${TIPO1[a.tipo]||'—'}</td><td><b>${esc(a.u)}</b></td><td>${adm&&!(window.ndmEsHash&&ndmEsHash(a.p))?esc(a.p)+' <span class="note" style="margin:0">(DNI)</span>':'•••••• <span class="note" style="margin:0">(protegida)</span>'}</td></tr>`).join('')}</table>`};
+ return `<table><tr><th>Nombre</th><th>Tipo</th><th>Usuario</th><th>Contraseña</th></tr>${A.map(a=>`<tr><td>${esc(a.nom||'—')}${NUEVOS.has(a.u)?' <span class="tag ok">Nuevo</span>':''}</td><td>${TIPO1[a.tipo]||'—'}</td><td><b>${esc(a.u)}</b></td><td>${window.ndmPwCell?ndmPwCell(a):'••••••'}</td></tr>`).join('')}</table>`};
 const autoCard=()=>`<div class="card scroll" style="margin-top:12px"><h3>Usuarios creados automáticamente</h3><p class="note" style="margin-top:0">Usuario: iniciales de nombres y apellidos (Juan Andres Deza Melendez → JADM). Contraseña: su DNI. Entrega estos datos a cada persona; ingresan eligiendo la institución en el portal.</p><input type="search" placeholder="Buscar por nombre, usuario o tipo" value="${qa(AQ.q)}" oninput="ndmAuQ(this.value)" style="max-width:360px;margin-bottom:10px"><div id="au_tb">${autoTabla()}</div></div>`;
 
 /* ================= CONFIGURACIÓN › Módulos habilitados por usuario (por módulo y submódulo, separado por tipo de usuario) ================= */
@@ -3733,8 +3734,8 @@ function aplicarPerfil(u,t){const a=cuenta(u);if(!a||isAdm(u)||!PERM)return;cons
  a.noSch=SCH.filter(k=>!M.has(k));a.noSub=t==='pad'||t==='alu'?['vis:matriculados','vis:meta']:t==='doc'?['vis:meta']:[];
  SCH.forEach(k=>{if(!M.has(k)||P.includes(k))return;(SUBS[k]||[]).forEach(([sk])=>{if(!P.includes(k+':'+sk))a.noSub.push(k+':'+sk)})});
  if(!PERM[u].length){PERM[u]=['comunicados'];a.noSch=a.noSch.filter(x=>x!=='comunicados')}}
-const PMT={t:'doc'};
-const guardaPerm=()=>{try{saveAcc();saveNow(true)}catch(e){}const y=scrollY;go('config');scrollTo(0,y)};
+const PMT={t:'doc',u:''};
+let PMB=0;const guardaPerm=()=>{if(PMB)return;try{saveAcc();DIRTY=Date.now()+8000;saveNow(true)}catch(e){}const y=scrollY;go('config');scrollTo(0,y)};
 window.ndmPmTab=function(t){PMT.t=t;const y=scrollY;go('config');scrollTo(0,y)};
 window.ndmPmTipo=function(u,t){if(!isAdm(S.user))return;const a=cuenta(u);if(!a||isAdm(u)||a.tipo)return;a.tipo=t;PMT.t=t;guardaPerm()};
 window.ndmPmPerfil=function(t){if(!isAdm(S.user))return;const L2=ACC.filter(a=>inInst(a)&&!isAdm(a.u)&&tipoDe(a)===t);if(!L2.length)return;
@@ -3749,25 +3750,60 @@ window.ndmPmVis=function(u,k,on){if(!isAdm(S.user)||isAdm(u))return;const a=cuen
 window.ndmPmSub=function(u,k,sk,on){if(!isAdm(S.user)||isAdm(u)||!PERM||!PERM[u])return;
  if(k==='marketing'){ndmPmMod(u,sk,on);return}const a=cuenta(u);if(!a)return;const key=k+':'+sk;a.noSub=(a.noSub||[]).filter(x=>x!==key);if(!on)a.noSub.push(key);
  if(!subsOk(k,u).length){toast('Debe quedar al menos un submódulo; para quitar todo, desmarca el módulo.');a.noSub=a.noSub.filter(x=>x!==key)}guardaPerm()};
+const PMQ={q:''};
+window.ndmPmUser=function(u){PMT.u=u;const y=scrollY;go('config');scrollTo(0,y)};
+window.ndmPmQ=function(v){PMQ.q=v;const q=sinTilde(v||'');document.querySelectorAll('#pm_list .pmi[data-q]').forEach(b=>{b.style.display=!q||b.dataset.q.includes(q)?'':'none'})};
+/* cambios para todo el grupo del tipo elegido */
+window.ndmPmG=function(fn,...args){if(!isAdm(S.user))return;const L2=ACC.filter(a=>inInst(a)&&!isAdm(a.u)&&tipoDe(a)===PMT.t);if(!L2.length)return;
+ PMB=1;try{L2.forEach(a=>{try{window[fn](a.u,...args)}catch(e){}})}finally{PMB=0}logEv('c','Cambió permisos de todos los usuarios «'+TIPO1[PMT.t]+'»');guardaPerm()};
+window.ndmPmTodo=function(on){if(!isAdm(S.user))return;const u=PMT.u,L2=u&&u!=='__all'?[cuenta(u)].filter(Boolean):ACC.filter(a=>inInst(a)&&!isAdm(a.u)&&tipoDe(a)===PMT.t);
+ if(!on&&!confirm('¿Quitar todos los módulos? Quedará solo «Comunicados».'))return;
+ PMB=1;try{L2.forEach(a=>{if(isAdm(a.u))return;if(on){PERM[a.u]=ALLK().slice();a.noSch=[];a.noSub=[]}else{PERM[a.u]=['comunicados'];a.noSch=SCH.filter(k=>k!=='comunicados');a.noSub=['vis:matriculados','vis:meta']}})}finally{PMB=0}guardaPerm()};
+window.ndmPmCopia=function(){if(!isAdm(S.user))return;const src=cuenta(PMT.u);if(!src)return;const L2=ACC.filter(a=>inInst(a)&&!isAdm(a.u)&&tipoDe(a)===PMT.t&&a.u!==src.u);if(!L2.length)return;
+ if(!confirm('¿Copiar los módulos de «'+src.u+'» a los otros '+L2.length+' usuario(s) de tipo «'+TIPO1[PMT.t]+'»?'))return;
+ L2.forEach(a=>{PERM[a.u]=(PERM[src.u]||[]).slice();a.noSch=(src.noSch||[]).slice();a.noSub=(src.noSub||[]).slice()});logEv('c','Copió los permisos de '+src.u);guardaPerm()};
+const pmIco={comunicados:'M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM16 9a4 4 0 0 1 0 6',niveles:'M3 20h18M6 16v4M11 11v9M16 6v14',alumnos:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',padres:'M12 21s-7-4.4-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.6-9.5 9-9.5 9z',asistencia:'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18M9 15l2 2 4-4',virtual:'M15 10l5-3v10l-5-3M3 6h12v12H3z',docentes:'M12 3l10 5-10 5L2 8zM6 10v5c3 2 9 2 12 0v-5',cursos:'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5',horarios:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',notas:'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',colaboradores:'M20 7h-4V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1zM10 5h4v2h-4z',data:'M12 3c5 0 8 1.3 8 3s-3 3-8 3-8-1.3-8-3 3-3 8-3zM4 6v12c0 1.7 3 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3 3 8 3s8-1.3 8-3',finanzas:'M3 7h18v12H3zM3 10h18M7 15h3',marketing:'M3 17l6-6 4 4 8-8M15 7h6v6',config:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 19.4 9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 2z',vis:'M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'};
+const svgI=d=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${d||'M4 4h16v16H4z'}"/></svg>`;
+/* mismo ícono que el módulo tiene en el panel de control (menú lateral) */
+const icoMenu=k=>{const e=document.querySelector('#side nav [data-k="'+k+'"] svg, #side nav [data-m="'+k+'"] svg');return e?e.outerHTML:svgI(pmIco[k])};
 function permCard(){const adm=isAdm(S.user),U=ACC.filter(inInst),G={};TIPOS.forEach(([t])=>G[t]=[]);U.forEach(a=>G[tipoDe(a)].push(a));if(!G[PMT.t])PMT.t='doc';
- const L2=G[PMT.t],ck=(on,dis,fn,ind)=>`<input type="checkbox" style="width:auto"${on?' checked':''}${dis?' disabled':''}${ind?' data-ind="1"':''} onchange="${fn}">`,q=x=>qa(x).replace(/'/g,"\\'");
- const tabs=`<div class="tabs" style="flex-wrap:wrap">${TIPOS.map(([t,l])=>`<button class="${t===PMT.t?'on':''}" onclick="ndmPmTab('${t}')">${l} (${G[t].length})</button>`).join('')}</div>`;
- if(!L2.length)return `<div class="card scroll" style="margin-top:12px"><h3>Módulos habilitados por usuario</h3>${tabs}<p class="note">No hay usuarios de tipo «${TIPO1[PMT.t]}» en esta institución. Créalos en «Equipo de la institución» eligiendo ese tipo de usuario, o cambia el tipo de un usuario existente desde su pestaña.</p></div>`;
- const head=`<tr><th style="min-width:240px">Módulo / submódulo</th>${L2.map(a=>`<th style="text-align:center;min-width:120px">${esc(a.u)}<div style="font-weight:400;margin-top:4px">${adm&&!isAdm(a.u)&&!a.tipo?sel('pmt_'+a.u,TIPOS.map(([t])=>[t,TIPO1[t]]),tipoDe(a),` onchange="ndmPmTipo('${q(a.u)}',this.value)" style="width:auto;font-size:11px;padding:2px 4px"`):`<span class="note" style="margin:0">${TIPO1[tipoDe(a)]}</span>`}</div></th>`).join('')}</tr>`;
- const rows=MENU().map(([k,lab,subs,flag])=>{if(flag)return `<tr style="background:rgba(127,127,127,.07)"><td colspan="${L2.length+1}"><b>${esc(lab)}</b></td></tr>`+subs.map(([sk,sl])=>`<tr><td style="padding-left:26px;color:var(--mu)">↳ ${esc(sl)}</td>${L2.map(a=>`<td style="text-align:center">${ck(ndmVis(sk,a.u),!adm||isAdm(a.u),`ndmPmVis('${q(a.u)}','${sk}',this.checked)`)}</td>`).join('')}</tr>`).join('');
-  const has=(a)=>{const p=PERM[a.u]||[];return k==='marketing'?MKK().some(x=>p.includes(x)):p.includes(k)};
-  const part=a=>k==='marketing'&&has(a)&&!MKK().every(x=>(PERM[a.u]||[]).includes(x));
-  return `<tr style="background:rgba(127,127,127,.07)"><td><b>${esc(lab)}</b></td>${L2.map(a=>`<td style="text-align:center">${ck(has(a),!adm||isAdm(a.u),`ndmPmMod('${q(a.u)}','${k}',this.checked)`,part(a))}</td>`).join('')}</tr>`
-   +subs.map(([sk,sl,pa])=>sk==='vis:meta'?`<tr><td style="padding-left:26px;color:var(--mu)">↳ ${esc(sl)}</td>${L2.map(a=>`<td style="text-align:center">${ck(has(a)&&ndmVis('meta',a.u),!adm||isAdm(a.u)||!has(a),`ndmPmVis('${q(a.u)}','meta',this.checked)`)}</td>`).join('')}</tr>`:`<tr><td style="padding-left:${pa!=null?48:26}px;color:var(--mu)">↳ ${esc(sl)}</td>${L2.map(a=>{const on=k==='marketing'?(PERM[a.u]||[]).includes(sk):has(a)&&ndmSubOk(k,sk,a.u);return `<td style="text-align:center">${ck(on,!adm||isAdm(a.u)||(k!=='marketing'&&!has(a)),`ndmPmSub('${q(a.u)}','${k}','${sk}',this.checked)`)}</td>`}).join('')}</tr>`).join('')}).join('');
- return `<div class="card scroll" style="margin-top:12px"><h3>Módulos habilitados por usuario</h3>${tabs}
-  <p class="note" style="margin-top:4px">Marca el módulo para habilitarlo y luego elige sus submódulos. ${PMT.t==='adm'?'El usuario Admin siempre ve todos los módulos.':''}${adm?'':' Solo el usuario Admin puede cambiar estos permisos.'}</p>
-  ${adm&&PMT.t!=='adm'||adm&&L2.some(a=>!isAdm(a.u))?`<button class="btn g" style="margin-bottom:10px" onclick="ndmPmPerfil('${PMT.t}')">Aplicar perfil recomendado de ${TIPO1[PMT.t]}</button>`:''}
-  <table>${head}${rows}</table></div>`}
+ const L2=G[PMT.t].slice().sort((x,y)=>String(x.nom||x.u).localeCompare(String(y.nom||y.u),'es')),q=x=>qa(x).replace(/'/g,"\\'");
+ const tabs=`<div class="pmtabs">${TIPOS.map(([t,l])=>`<button class="${t===PMT.t?'on':''}" onclick="PMT_u_reset('${t}')">${l}<span>${G[t].length}</span></button>`).join('')}</div>`;
+ if(!L2.length)return `<div class="card" style="margin-top:12px"><h3>Módulos habilitados por usuario</h3>${tabs}<div class="pmvacio">No hay usuarios de tipo «${TIPO1[PMT.t]}» en esta institución. Créalos en «Equipo de la institución» eligiendo ese tipo de usuario.</div></div>`;
+ if(PMT.u!=='__all'&&!L2.some(a=>a.u===PMT.u))PMT.u=L2.length>1&&PMT.t!=='adm'?'__all':L2[0].u;
+ const grupo=PMT.u==='__all',sel1=grupo?null:L2.find(a=>a.u===PMT.u),ED=grupo?L2.filter(a=>!isAdm(a.u)):[sel1],ro=!adm||(!grupo&&isAdm(sel1.u))||!ED.length;
+ const nMods=a=>MENU().filter(([k,,,f])=>!f&&(k==='marketing'?MKK().some(x=>(PERM[a.u]||[]).includes(x)):(PERM[a.u]||[]).includes(k))).length,TOT=MENU().filter(m=>!m[3]).length;
+ /* estado de una casilla en el grupo: todos, ninguno o algunos */
+ const est=f=>{const v=ED.map(f),on=v.filter(Boolean).length;return on===v.length&&on?2:on?1:0};
+ const sw=(st,fn,dis,lab)=>`<label class="pmsw${st===1?' mix':''}${dis?' dis':''}" title="${st===1?'Algunos usuarios':''}"><input type="checkbox"${st===2?' checked':''}${dis?' disabled':''} onchange="${fn}"><i></i>${lab?`<span>${lab}</span>`:''}</label>`;
+ const call=(fn,args)=>grupo?`ndmPmG('${fn}',${args},this.checked)`:`${fn}('${q(PMT.u)}',${args},this.checked)`;
+ const has=(a,k)=>{const p=PERM[a.u]||[];return isAdm(a.u)||(k==='marketing'?MKK().some(x=>p.includes(x)):p.includes(k))};
+ const cards=MENU().map(([k,lab,subs,flag])=>{
+  let mst,head,items;
+  if(flag){mst=null;items=subs.map(([sk,sl])=>({lab:sl,st:est(a=>isAdm(a.u)||ndmVis(sk,a.u)),fn:call('ndmPmVis',`'${sk}'`),dis:ro}))}
+  else{mst=est(a=>has(a,k));items=subs.map(([sk,sl,pa])=>sk==='vis:meta'?{lab:sl,st:est(a=>has(a,k)&&(isAdm(a.u)||ndmVis('meta',a.u))),fn:call('ndmPmVis',"'meta'"),dis:ro||mst===0}
+   :{lab:sl,pa:pa!=null,st:est(a=>k==='marketing'?(isAdm(a.u)||(PERM[a.u]||[]).includes(sk)):has(a,k)&&ndmSubOk(k,sk,a.u)),fn:call('ndmPmSub',`'${k}','${sk}'`),dis:ro||(k!=='marketing'&&mst===0)})}
+  const on=items.filter(x=>x.st).length;
+  return `<div class="pmmod${mst===0?' off':''}" data-ak="pm:${k}"><div class="pmhd"><span class="pmic">${icoMenu(k)}</span><b>${esc(lab)}</b><em>${on}/${items.length}</em>${mst==null?'':sw(mst,call('ndmPmMod',`'${k}'`),ro)}</div>
+   <div class="pmsubs">${items.map(x=>`<div class="pmsub${x.pa?' pa':''}">${sw(x.st,x.fn,x.dis,esc(x.lab))}</div>`).join('')}</div></div>`}).join('');
+ const lista=`<div class="pmlist" id="pm_list">${L2.length>1&&PMT.t!=='adm'?`<button class="pmi all${grupo?' on':''}" onclick="ndmPmUser('__all')"><span class="pmav">${svgI(pmIco.alumnos)}</span><span class="pmtx"><b>Todos los ${esc(TIPOS.find(x=>x[0]===PMT.t)[1].toLowerCase())}</b><small>${L2.length} usuarios · cambios para todos</small></span></button>`:''}
+  ${L2.map(a=>`<button class="pmi${a.u===PMT.u?' on':''}" data-q="${qa(sinTilde((a.nom||'')+' '+a.u))}" onclick="ndmPmUser('${q(a.u)}')"><span class="pmav">${esc(String(a.nom||a.u).trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase())}</span><span class="pmtx"><b>${esc(a.nom||a.u)}</b><small>${esc(a.u)} · ${isAdm(a.u)?'todos los módulos':nMods(a)+' de '+TOT+' módulos'}</small></span></button>`).join('')}</div>`;
+ const tit=grupo?`Todos los ${TIPOS.find(x=>x[0]===PMT.t)[1].toLowerCase()} <span class="note" style="margin:0">(${ED.length})</span>`:`${esc(sel1.nom||sel1.u)} <span class="note" style="margin:0">${esc(sel1.u)}</span>`;
+ const tipoSel=!grupo&&adm&&!isAdm(sel1.u)&&!sel1.tipo?`<label class="pmtipo">Tipo ${sel('pmt_'+sel1.u,TIPOS.map(([t])=>[t,TIPO1[t]]),tipoDe(sel1),` onchange="ndmPmTipo('${q(sel1.u)}',this.value)"`)}</label>`:'';
+ const acc=adm&&!ro?`<div class="pmacc">
+   <button class="btn g" onclick="ndmPmPerfil('${PMT.t}')" title="Aplica a todos los usuarios de este tipo">Perfil recomendado</button>
+   ${grupo?'':`<button class="btn g" onclick="ndmPmCopia()" title="Copia estos permisos a los demás usuarios de este tipo">Copiar a todos</button>`}
+   <button class="btn g" onclick="ndmPmTodo(true)">Habilitar todo</button><button class="btn g" onclick="ndmPmTodo(false)">Quitar todo</button></div>`:'';
+ return `<div class="card pmcard" style="margin-top:12px"><h3>Módulos habilitados por usuario</h3>${tabs}
+  <div class="pmgrid"><div class="pmside"><input type="search" placeholder="Buscar usuario" value="${qa(PMQ.q)}" oninput="ndmPmQ(this.value)">${lista}</div>
+  <div class="pmmain"><div class="pmtop"><div><div class="pmname">${tit}</div><p class="note" style="margin:2px 0 0">${grupo?'Los cambios se aplican a todos los usuarios de este tipo. Un interruptor a medias indica que solo algunos lo tienen.':(isAdm(sel1.u)?'El usuario Admin siempre ve todos los módulos.':'Activa el módulo y luego elige sus submódulos.')}${adm?'':' Solo el usuario Admin puede cambiar estos permisos.'}</p></div>${tipoSel}</div>${acc}
+  <div class="pmmods">${cards}</div></div></div></div>`}
+window.PMT_u_reset=function(t){PMT.t=t;PMT.u='';PMQ.q='';const y=scrollY;go('config');scrollTo(0,y)};
 /* reemplaza la tabla anterior en Configuración y Usuarios y agrega «Tipo de usuario» al crear usuarios */
 addEventListener('load',()=>{const ocv=V.config;V.config=function(){const r=ocv.apply(this,arguments);try{
  const c=[...document.querySelectorAll('#view .card')].find(x=>((x.querySelector('h3')||{}).textContent||'')==='Módulos habilitados por usuario');
  const ca=[...document.querySelectorAll('#view .card')].find(x=>((x.querySelector('h3')||{}).textContent||'')==='Cuentas de acceso');if(ca&&!$('au_tb'))ca.insertAdjacentHTML('afterend',autoCard());
- if(c){c.outerHTML=permCard();document.querySelectorAll('#view input[data-ind]').forEach(i=>i.indeterminate=true)}
+ if(c){c.outerHTML=permCard();const f=PMQ.q;if(f)ndmPmQ(f)}
  const tc=$('tc');if(tc&&!$('ttipo'))tc.insertAdjacentHTML('afterend','<label>Tipo de usuario</label>'+sel('ttipo',TIPOS.map(([t])=>[t,TIPO1[t]]),'doc'));
  /* submódulos: «Cuentas» (cuentas de acceso, usuarios creados, equipo y autoguardado) y «Módulos» (módulos habilitados por usuario) */
  let sk=SUB.config||'';if(!ndmSubOk('config',sk)){const okS=SUBS.config.filter(([x])=>ndmSubOk('config',x));sk=SUB.config=okS.length?okS[0][0]:''}
@@ -5093,7 +5129,7 @@ try{window.ndmLogoFondo()}catch(e){}
 <script>
 (function(){
 const enc=new TextEncoder(),b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const cuenta=u=>ACC.find(x=>x.u===u&&inInst(x))||null;
+const cuenta=u=>ACC.find(x=>x.u===u&&inInst(x))||null,dniDe=a=>(String(a&&a.ref||'').split(':')[1])||'';
 const ITER=60000,esHash=p=>/^pbk\$\d+\$/.test(String(p||''));
 /* PBKDF2-SHA256 con sal propia por cuenta: en la base de datos ya no queda la contraseña, solo su huella */
 async function huella(pw,salt,it){const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);
@@ -5116,7 +5152,7 @@ window.enter=enter=async function(){if(ocupado)return;const uI=$('u'),pI=$('p'),
   if(ok){pI.value=a.p;try{prev.apply(this,arguments)}finally{pI.value=''}}
   else{fallo();return}}
  else{prev.apply(this,arguments);if(!S.user){if(a)fallo();return}
-  if(a&&a.p===pw&&S.user===a.u)hashPw(pw).then(h=>{if(a.p===pw){a.p=h;try{saveAcc()}catch(e){}}}).catch(()=>{})}
+  if(a&&a.p===pw&&S.user===a.u)hashPw(pw).then(h=>{if(a.p===pw){a.pIni=pw===(dniDe(a)||a.u)?1:0;a.p=h;try{saveAcc()}catch(e){}}}).catch(()=>{})}
  if(S.user){delete L[K];lkSet(L);pI.value='';try{tras(a||cuenta(S.user),pw)}catch(e){}}
  function fallo(){r.n++;if(r.n>=5){r.t=Date.now()+5*60000;r.n=0;msg('Demasiados intentos fallidos. Esta cuenta queda bloqueada 5 minutos en este equipo.')}else msg('Usuario o contraseña incorrectos. Te quedan '+(5-r.n)+' intento'+(5-r.n===1?'':'s')+'.');L[K]=r;lkSet(L)}};
 /* ---------- después de entrar: contraseña débil → se sugiere cambiarla (una vez al día, se puede cerrar); Admin protege todas las cuentas de su institución ---------- */
@@ -5124,8 +5160,8 @@ const debil=(a,pw)=>!pw||pw.length<8||pw.toLowerCase()===String(a.u).toLowerCase
 function tras(a,pw){if(!a)return;const dni=(String(a.ref||'').split(':')[1])||'';
  const K2='ndm:pwav:'+instOf(a)+':'+a.u,hoy=new Date().toDateString(),aviso=o=>{try{if(!a.tmp&&localStorage.getItem(K2)===hoy)return;localStorage.setItem(K2,hoy)}catch(e){}setTimeout(()=>ndmClave(o),800)};
  if(isAdm(a.u)||a.tipo==='adm')setTimeout(barrido,4000);
- if(a.tmp||(isAdm(a.u)||a.tipo==='adm')&&debil(a,pw))aviso(true);else if(pw===dni||debil(a,pw))aviso(false)}
-async function barrido(){const L2=ACC.filter(x=>inInst(x)&&x.p&&!esHash(x.p));let n=0;for(const x of L2){if(!S.user)return;try{const p0=x.p,h=await hashPw(p0);if(x.p===p0){x.p=h;n++}}catch(e){}await new Promise(r=>setTimeout(r,30))}
+ /* ya no se abre sola la ventana de cambiar contraseña al entrar: se cambia desde Cuentas › «Cambiar mi contraseña» */}
+async function barrido(){const L2=ACC.filter(x=>inInst(x)&&x.p&&!esHash(x.p));let n=0;for(const x of L2){if(!S.user)return;try{const p0=x.p,h=await hashPw(p0);if(x.p===p0){x.pIni=p0===(dniDe(x)||x.u)?1:0;x.p=h;n++}}catch(e){}await new Promise(r=>setTimeout(r,30))}
  if(n)try{saveAcc();DIRTY=Date.now()+8000;saveNow(true)}catch(e){}}
 /* ---------- ventana para cambiar la contraseña ---------- */
 window.ndmClave=function(oblig){if($('ndm_pw'))return;const a=cuenta(S.user);if(!a)return;const m=document.createElement('div');m.id='ndm_pw';
@@ -5149,19 +5185,39 @@ window.ndmClaveOk=async function(oblig){const a=cuenta(S.user),pa=$('pw_a').valu
  if(pn.length<8||!/[A-Za-z]/.test(pn)||!/\d/.test(pn)){er.textContent='Usa al menos 8 caracteres, con letras y números.';return}
  if(pn!==pr){er.textContent='Las dos contraseñas nuevas no coinciden.';return}
  if(pn===pa||pn===dni||pn.toLowerCase()===String(a.u).toLowerCase()){er.textContent='Elige una contraseña distinta a la actual, a tu usuario y a tu DNI.';return}
- a.p=await hashPw(pn);a.pwT=Date.now();delete a.tmp;try{saveAcc();DIRTY=Date.now()+8000;saveNow(true)}catch(e){}try{logEv('c','Cambió su contraseña')}catch(e){}ndmClaveX();toast('Contraseña actualizada.')};
+ a.p=await hashPw(pn);a.pwT=Date.now();delete a.tmp;a.pIni=0;try{saveAcc();DIRTY=Date.now()+8000;saveNow(true)}catch(e){}try{logEv('c','Cambió su contraseña')}catch(e){}ndmClaveX();toast('Contraseña actualizada.')};
 /* «Cambiar contraseña» va en Configuración y Usuarios › Cuentas (no en el menú lateral) */
+/* «Mostrar contraseñas» (solo Admin): las cifradas no se pueden leer; si la cuenta aún usa su DNI inicial, se muestra ese DNI */
+let VERPW=false;const chk=new Set();let chkSave=0;
+const pwTxt=a=>{if(!esHash(a.p))return `<b class="pwv">${esc(a.p)}</b>`+(a.p===dniDe(a)?' <span class="note" style="margin:0">(inicial · DNI)</span>':a.p===a.u?' <span class="note" style="margin:0">(igual al usuario · cámbiala)</span>':'');const d=dniDe(a)||a.u;
+ if(a.pIni===1)return `<b class="pwv">${esc(d)}</b> <span class="note" style="margin:0">${dniDe(a)?'(inicial · DNI)':'(igual al usuario · cámbiala)'}</span>`;
+ if(a.pIni==null){if(!chk.has(a.u)){chk.add(a.u);verPw(a.p,d).then(ok=>{a.pIni=ok?1:0;clearTimeout(chkSave);chkSave=setTimeout(()=>{try{saveAcc()}catch(e){}},1500);document.querySelectorAll('[data-pwu="'+CSS.escape(a.u)+'"]').forEach(s=>s.innerHTML=pwTxt(a))}).catch(()=>{})}return '<span class="note" style="margin:0">verificando…</span>'}
+ return '<span class="pwc" title="El usuario creó su propia contraseña. Está cifrada y nadie puede verla; si la olvidó, restablécela.">Personal · cifrada</span>'};
+window.ndmPwCell=a=>VERPW&&isAdm(S.user)?`<span data-pwu="${esc(a.u)}">${pwTxt(a)}</span>`:'••••••';
+const sinTilde=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const areaCol=a=>{if(!(a.tipo==='col'||/colaborador/i.test(a.rol||'')))return '';let C=[];try{C=window.ndmL?ndmL('colaboradores'):(S.colaboradores||[])}catch(e){}
+ const d=dniDe(a).replace(/\D/g,''),n=sinTilde(a.nom||''),c=C.find(x=>d&&String(x.dni||'').replace(/\D/g,'')===d)||C.find(x=>n&&sinTilde(x.n||'')===n);return c?(c.ar||c.cg||''):''};
+const CTAQ={q:''},TIPO1x=a=>({adm:'Administración',doc:'Docente',col:'Colaborador',pad:'Padre de familia',alu:'Alumno'})[a.tipo]||'';
+window.ndmCtaQ=function(v){CTAQ.q=v;const q=sinTilde(v||'').trim(),R=[...document.querySelectorAll('#view tr[data-q]')];let n=0;R.forEach(tr=>{const ok=!q||q.split(/\s+/).every(w=>tr.dataset.q.includes(w));tr.style.display=ok?'':'none';if(ok)n++});const c=$('cta_n');if(c)c.textContent=q?n+' de '+R.length+' cuentas':R.length+' cuentas'};
+window.ndmVerPw=function(){VERPW=!VERPW;const y=scrollY;go('config');scrollTo(0,y)};
 /* Admin: restablecer la contraseña de un usuario (ya nadie puede leerla, solo cambiarla) */
 setInterval(()=>{if(S.user&&isAdm(S.user)&&ACC.some(x=>inInst(x)&&x.p&&!esHash(x.p)))barrido()},60000);
 const vc=V.config;V.config=function(){vc.apply(this,arguments);
  const h=[...document.querySelectorAll('#view h3')].find(x=>/Cuentas de acceso/.test(x.textContent));
+ /* buscador de cuentas por nombre, usuario o rol (y el nombre bajo el usuario) */
+ const tb=h&&h.closest('.card')&&h.closest('.card').querySelector('table');
+ if(tb&&!$('cta_q')){[...tb.querySelectorAll('tr')].slice(1).forEach(tr=>{const bb=tr.querySelector('td b');if(!bb)return;const a=ACC.find(x=>inInst(x)&&x.u===bb.textContent.trim());if(!a)return;
+   const ar=areaCol(a);if(ar){const td=tr.children[2];if(td&&!td.dataset.ar){td.dataset.ar=1;td.innerHTML=esc(ar)+'<div class="ctanom ctarol">Colaborador</div>'}}
+   tr.dataset.q=sinTilde([a.nom||'',a.u,a.rol||'',TIPO1x(a),ar||''].join(' '));if(a.nom&&!tr.querySelector('td:first-child .ctanom'))bb.insertAdjacentHTML('afterend','<div class="ctanom">'+esc(a.nom)+'</div>')});
+  tb.insertAdjacentHTML('beforebegin','<div class="ctaq"><input id="cta_q" type="search" placeholder="Buscar por nombre, usuario o rol" value="'+esc(CTAQ.q)+'" oninput="ndmCtaQ(this.value)"><span id="cta_n" class="note" style="margin:0"></span></div>');
+  ndmCtaQ(CTAQ.q)}
  if(h&&!$('cfg_pw')){const w=document.createElement('div');w.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px';h.parentNode.insertBefore(w,h);w.appendChild(h);h.style.margin='0';
-  w.insertAdjacentHTML('beforeend','<button id="cfg_pw" class="btn g" type="button" onclick="ndmClave(false)" style="display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Cambiar mi contraseña</button>')}
+  w.insertAdjacentHTML('beforeend','<div class="cfgbt">'+(isAdm(S.user)?'<button id="cfg_ver" class="btn g" type="button" onclick="ndmVerPw()" style="display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+(VERPW?'<path d="M17.9 17.9A10 10 0 0 1 12 20C5 20 1 12 1 12a18 18 0 0 1 5.1-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.2 3.2M1 1l22 22"/>':'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>')+'</svg>'+(VERPW?'Ocultar contraseñas':'Mostrar contraseñas')+'</button>':'')+'<button id="cfg_pw" class="btn g" type="button" onclick="ndmClave(false)" style="display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Cambiar mi contraseña</button></div>')}
  if(!isAdm(S.user))return;const L2=ACC.filter(x=>inInst(x)&&x.u!==S.user);if(!L2.length)return;const d=document.createElement('div');d.className='card';d.style.marginTop='12px';
  d.innerHTML=`<h3>Restablecer contraseña de un usuario</h3><p class="note">Por seguridad las contraseñas se guardan cifradas y nadie puede verlas. Si un usuario la olvidó, asígnale una nueva; al entrar se le pedirá cambiarla.</p><div class="grid k2"><div><label>Usuario</label><select id="rs_u">${L2.map(x=>`<option>${esc(x.u)}</option>`).join('')}</select></div><div><label>Nueva contraseña temporal</label><input id="rs_p" type="password" autocomplete="new-password"></div></div><button class="btn" onclick="ndmResetPw()">Restablecer</button>`;
  const v=$('view');v.insertBefore(d,v.children[1]||null)};
 window.ndmResetPw=async function(){const u=$('rs_u').value,p=$('rs_p').value,a=ACC.find(x=>inInst(x)&&x.u===u);if(!a)return;if(p.length<6){alert('Usa al menos 6 caracteres.');return}
- a.p=await hashPw(p);a.pwT=0;a.tmp=1;try{saveAcc();DIRTY=Date.now()+8000;saveNow(true);logEv('c','Restableció la contraseña de '+u)}catch(e){}$('rs_p').value='';toast('Contraseña de '+u+' restablecida. Se le pedirá cambiarla al entrar.')};
+ a.p=await hashPw(p);a.pwT=0;a.tmp=1;a.pIni=0;try{saveAcc();DIRTY=Date.now()+8000;saveNow(true);logEv('c','Restableció la contraseña de '+u)}catch(e){}$('rs_p').value='';toast('Contraseña de '+u+' restablecida. Se le pedirá cambiarla al entrar.')};
 /* ---------- cierre de sesión por inactividad (30 minutos) ---------- */
 let ult=Date.now();['click','keydown','mousemove','touchstart','scroll'].forEach(e=>addEventListener(e,()=>{ult=Date.now()},{passive:true,capture:true}));
 setInterval(()=>{if(!S.user)return;if($('ba_cams')&&Object.keys(document.querySelectorAll('#ba_cams video')).length)return;
@@ -5170,7 +5226,100 @@ try{if(sessionStorage.getItem('ndm:idle')){sessionStorage.removeItem('ndm:idle')
 })();
 </script>
 <style>
+.cfgbt{display:flex;gap:8px;flex-wrap:wrap}
+.pwv{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5px}
+.pwc{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:#eef0f5;color:#555}
+.pmcard h3{margin-bottom:10px}
+.pmtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.pmtabs button{border:1px solid #e4e6ee;background:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;gap:8px;align-items:center;color:#333}
+.pmtabs button span{background:#f1f2f6;border-radius:999px;padding:1px 8px;font-size:11px;color:#666}
+.pmtabs button.on{background:var(--red);border-color:var(--red);color:#fff}.pmtabs button.on span{background:rgba(255,255,255,.25);color:#fff}
+.pmgrid{display:grid;grid-template-columns:290px 1fr;gap:16px;align-items:start}
+@media(max-width:900px){.pmgrid{grid-template-columns:1fr}}
+.pmside{position:sticky;top:10px;background:#fafbfd;border:1px solid #eceef4;border-radius:14px;padding:10px}
+.pmside input{margin:0 0 8px}
+.pmlist{max-height:560px;overflow:auto;display:flex;flex-direction:column;gap:3px;padding:2px}
+.pmi{display:flex;gap:10px;align-items:center;text-align:left;border:0;background:transparent;border-radius:10px;padding:7px 8px;cursor:pointer;font:inherit;color:inherit;width:100%}
+.pmi:hover{background:#f0f2f7}.pmi.on{background:#fff;box-shadow:0 1px 4px rgba(20,25,40,.12);outline:2px solid var(--red)}
+.pmi.all{margin-bottom:6px;background:#fff;border:1px dashed #dfe2ea}
+.pmav{flex:none;width:32px;height:32px;border-radius:50%;background:#eef0f5;color:#555;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.pmi.on .pmav,.pmi.all .pmav{background:var(--red);color:#fff}
+.pmtx{display:flex;flex-direction:column;min-width:0}.pmtx b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pmtx small{font-size:11px;color:#888}
+.pmtop{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.pmname{font-size:17px;font-weight:700}
+.pmtipo{display:flex;gap:6px;align-items:center;font-size:12px;color:#666;margin:0}.pmtipo select{width:auto;margin:0;padding:4px 8px;font-size:12px}
+.pmacc{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}.pmacc .btn{padding:6px 12px;font-size:12px}
+.pmmods{columns:2 270px;column-gap:10px;margin-top:12px}
+.pmmod{break-inside:avoid;margin-bottom:10px;display:block;border:1px solid #eceef4;border-radius:14px;background:#fff;overflow:hidden;transition:opacity .2s}
+.pmmod.off{opacity:.62}.pmmod.off .pmsubs{display:none}
+.pmhd{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#fafbfd;border-bottom:1px solid #f0f1f5}
+.pmmod.off .pmhd{border-bottom:0}
+.pmhd b{flex:1;font-size:13.5px}.pmhd em{font-style:normal;font-size:11px;color:#888;background:#f1f2f6;border-radius:999px;padding:1px 7px}
+.pmic svg{width:18px;height:18px}
+.pmic{width:30px;height:30px;border-radius:9px;background:color-mix(in srgb,var(--red) 12%,#fff);color:var(--red);display:flex;align-items:center;justify-content:center;flex:none}
+.pmsubs{padding:6px 12px 10px}
+.pmsub{padding:4px 0}.pmsub.pa{padding-left:18px}
+.pmsw{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:12.5px;color:#444;margin:0;font-weight:400;position:relative}
+.pmsw input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.pmsw i{flex:none;width:34px;height:19px;border-radius:999px;background:#d7dae3;position:relative;transition:background .2s}
+.pmsw i:after{content:'';position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .2s}
+.pmsw input:checked+i{background:var(--red)}.pmsw input:checked+i:after{transform:translateX(15px)}
+.pmsw.mix i{background:color-mix(in srgb,var(--red) 45%,#d7dae3)}.pmsw.mix i:after{transform:translateX(7.5px)}
+.pmsw input:focus-visible+i{outline:2px solid var(--red);outline-offset:2px}
+.pmsw.dis{cursor:default;opacity:.55}
+.pmvacio{padding:26px;text-align:center;color:#777;background:#fafbfd;border-radius:14px}
+
+.ctaq{display:flex;gap:10px;align-items:center;margin:0 0 10px;flex-wrap:wrap}.ctaq input{max-width:360px;margin:0}
+.ctanom{font-size:11.5px;color:#888;font-weight:400;margin-top:1px}
 </style>
 
+<!-- ======== Panel de control: al desplegar un módulo se ven sus submódulos y la rueda del mouse mueve solo el panel ======== -->
+<script>
+(function(){
+const nav=()=>document.querySelector('#side nav');
+/* deja visible un bloque dentro del panel (sin mover la página) */
+function ver(top,bot){const n=nav();if(!n)return;const r=n.getBoundingClientRect();let d=0;
+ if(bot>r.bottom-6)d=bot-(r.bottom-6);if(top-d<r.top+6)d=top-(r.top+6);if(d)n.scrollTo({top:n.scrollTop+d,behavior:'auto'})}
+function abre(b){const c=b.nextElementSibling,rb=b.getBoundingClientRect();
+ if(c&&c.tagName!=='BUTTON'&&c.offsetHeight>0&&!c.classList.contains('cl')){const rc=c.getBoundingClientRect();ver(rb.top,Math.max(rb.bottom,rc.bottom))}else ver(rb.top,rb.bottom)}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#side nav button');if(!b)return;
+ /* la animación de despliegue dura ~0.3 s: se acomoda al terminar */
+ requestAnimationFrame(()=>{if(document.body.contains(b))abre(b);else{const a=nav()&&nav().querySelector('button.on,button.act');if(a)abre(a)}})},true);
+/* la rueda sobre el panel nunca desplaza el contenido de la derecha */
+document.addEventListener('wheel',e=>{const s=e.target.closest&&e.target.closest('#side');if(!s)return;const n=nav();
+ if(!n||!n.contains(e.target)){e.preventDefault();return}
+ const fin=e.deltaY>0?n.scrollTop+n.clientHeight>=n.scrollHeight-1:n.scrollTop<=0;if(fin)e.preventDefault()},{passive:false});
+/* al entrar a un submódulo, su botón queda a la vista en el panel */
+let ult='';setInterval(()=>{const n=nav();if(!n)return;const a=n.querySelector('button.n3.on,button.on[data-k*=":"],button.on');if(!a)return;const k=a.dataset.k||a.textContent;if(k===ult)return;ult=k;
+ /* se muestra el grupo completo del submódulo activo (encabezado + todos sus submódulos) */
+ let c=a.parentElement;while(c&&c!==n&&!(c.previousElementSibling&&c.previousElementSibling.tagName==='BUTTON'&&c.offsetHeight>a.offsetHeight))c=c.parentElement;
+ if(c&&c!==n){const h=c.previousElementSibling.getBoundingClientRect(),rc=c.getBoundingClientRect();ver(h.top,rc.bottom)}else{const r=a.getBoundingClientRect();ver(r.top,r.bottom)}},600);
+})();
+</script>
+<style>#side nav{overscroll-behavior:contain;scroll-behavior:smooth}#side{overscroll-behavior:contain}</style>
+
+
+<!-- ======== Menú lateral: submódulos al instante y desplazamiento propio ======== -->
+<style>
+html body aside#side nav#nav .nmk,html body aside#side nav#nav .nmk button{animation:none!important}
+html body aside#side nav#nav .nmk button{transition:background .12s ease,color .12s ease!important}
+html body aside#side nav#nav button.nmod .car{transition:transform .12s ease!important}
+html body aside#side nav#nav{overscroll-behavior:contain;scroll-behavior:auto}
+html body aside#side{overscroll-behavior:contain}
+html body aside#side #sbft *{transition:none!important;animation:none!important}
+</style>
+<script>
+(function(){
+ /* al desplegar un módulo, el menú (no la página) se mueve para que se vean todos sus submódulos */
+ const og=window.ndmTogGrp;if(og)window.ndmTogGrp=function(b,k){og.apply(this,arguments);const n=b.nextElementSibling,nav=document.getElementById('nav');
+  if(!n||!nav||n.classList.contains('cl'))return;const R=nav.getBoundingClientRect(),r=n.getBoundingClientRect(),rb=b.getBoundingClientRect();
+  if(r.bottom>R.bottom){nav.scrollTop+=Math.min(r.bottom-R.bottom+8,rb.top-R.top-4)}};
+ /* la rueda del mouse sobre el menú lateral siempre desplaza el menú, nunca el contenido de la derecha */
+ addEventListener('wheel',e=>{const side=document.getElementById('side'),nav=document.getElementById('nav');if(!side||!nav||!side.contains(e.target))return;
+  if(nav.scrollHeight<=nav.clientHeight+1){e.preventDefault();return}
+  if(!nav.contains(e.target)){nav.scrollTop+=e.deltaY;e.preventDefault();return}
+  const top=nav.scrollTop<=0&&e.deltaY<0,bot=nav.scrollTop+nav.clientHeight>=nav.scrollHeight-1&&e.deltaY>0;if(top||bot)e.preventDefault()},{passive:false,capture:true});
+})();
+</script>
 </body>
 </html>
