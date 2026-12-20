@@ -5330,9 +5330,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  /* la animación de despliegue dura ~0.3 s: se acomoda al terminar */
  requestAnimationFrame(()=>{if(document.body.contains(b))abre(b);else{const a=nav()&&nav().querySelector('button.on,button.act');if(a)abre(a)}})},true);
 /* la rueda sobre el panel nunca desplaza el contenido de la derecha */
-document.addEventListener('wheel',e=>{const s=e.target.closest&&e.target.closest('#side');if(!s)return;const n=nav();
- if(!n||!n.contains(e.target)){e.preventDefault();return}
- const fin=e.deltaY>0?n.scrollTop+n.clientHeight>=n.scrollHeight-1:n.scrollTop<=0;if(fin)e.preventDefault()},{passive:false});
+/* la rueda sobre el panel nunca desplaza el contenido de la derecha: lo hace el CSS (overscroll-behavior), sin frenar el desplazamiento */
 /* al entrar a un submódulo, su botón queda a la vista en el panel */
 let ult='';setInterval(()=>{const n=nav();if(!n)return;const a=n.querySelector('button.n3.on,button.on[data-k*=":"],button.on');if(!a)return;const k=a.dataset.k||a.textContent;if(k===ult)return;ult=k;
  /* se muestra el grupo completo del submódulo activo (encabezado + todos sus submódulos) */
@@ -5537,7 +5535,7 @@ html body aside#side #sbft *{transition:none!important;animation:none!important}
 #ba_hold .bah_v{display:none!important}
 
 /* fluidez al desplazar: el fondo decorativo va en una capa fija propia y las tarjetas muy grandes no desenfocan lo que hay detrás */
-#ndm_bg{position:fixed;inset:0;z-index:-1;pointer-events:none;will-change:transform;transform:translateZ(0)}
+#ndm_bg{position:fixed;inset:0;z-index:-1;pointer-events:none}
 html body.bgl,html body.inapp.bgl{background-image:none!important;background-attachment:scroll!important}
 #view .card:has(table tr:nth-child(12)),#view .card.scroll{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(255,255,255,.93)!important}
 #view table tr{contain:layout style}
@@ -5549,10 +5547,9 @@ html body.bgl,html body.inapp.bgl{background-image:none!important;background-att
   if(!n||!nav||n.classList.contains('cl'))return;const R=nav.getBoundingClientRect(),r=n.getBoundingClientRect(),rb=b.getBoundingClientRect();
   if(r.bottom>R.bottom){nav.scrollTop+=Math.min(r.bottom-R.bottom+8,rb.top-R.top-4)}};
  /* la rueda del mouse sobre el menú lateral siempre desplaza el menú, nunca el contenido de la derecha */
- addEventListener('wheel',e=>{const side=document.getElementById('side'),nav=document.getElementById('nav');if(!side||!nav||!side.contains(e.target))return;
-  if(nav.scrollHeight<=nav.clientHeight+1){e.preventDefault();return}
-  if(!nav.contains(e.target)){nav.scrollTop+=e.deltaY;e.preventDefault();return}
-  const top=nav.scrollTop<=0&&e.deltaY<0,bot=nav.scrollTop+nav.clientHeight>=nav.scrollHeight-1&&e.deltaY>0;if(top||bot)e.preventDefault()},{passive:false,capture:true});
+ /* la rueda sobre el logo o el pie del menú desplaza el menú; sobre el menú mismo el navegador desplaza solo, sin esperar al código */
+ const lado=el=>{if(!el||el.__rueda)return;el.__rueda=1;el.addEventListener('wheel',e=>{const nav=document.getElementById('nav');if(nav)nav.scrollTop+=e.deltaY;e.preventDefault()},{passive:false})};
+ const ruedas=()=>{lado(document.getElementById('slogo'));lado(document.getElementById('sbft'))};ruedas();setInterval(ruedas,2000);
 })();
 </script>
 
@@ -5561,7 +5558,7 @@ html body.bgl,html body.inapp.bgl{background-image:none!important;background-att
 (function(){let k='';function fondo(){const b=document.body;if(!b)return;const key=b.className.replace(/\bbgl\b/g,'').trim()+'|'+getComputedStyle(document.documentElement).getPropertyValue('--red');if(key===k&&document.getElementById('ndm_bg'))return;k=key;
  b.classList.remove('bgl');const cs=getComputedStyle(b),img=cs.backgroundImage,col=cs.backgroundColor;let d=document.getElementById('ndm_bg');if(!d){d=document.createElement('div');d.id='ndm_bg';b.prepend(d)}
  d.style.backgroundImage=img;d.style.backgroundColor=col;d.style.backgroundSize=cs.backgroundSize;d.style.backgroundRepeat=cs.backgroundRepeat;d.style.backgroundPosition=cs.backgroundPosition;if(img&&img!=='none')b.classList.add('bgl')}
- addEventListener('load',fondo);setInterval(fondo,1500);document.addEventListener('DOMContentLoaded',fondo)})();
+ let fq=0;const pide=()=>{if(fq)return;fq=1;requestAnimationFrame(()=>{fq=0;fondo()})};addEventListener('load',fondo);document.addEventListener('DOMContentLoaded',()=>{fondo();new MutationObserver(pide).observe(document.body,{attributes:true,attributeFilter:['class','data-th','data-lg','style']});new MutationObserver(pide).observe(document.documentElement,{attributes:true,attributeFilter:['style','class','data-th']})})})();
 </script>
 </body>
 </html>
