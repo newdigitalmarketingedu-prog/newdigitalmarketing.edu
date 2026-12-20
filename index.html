@@ -5544,6 +5544,10 @@ html body.bgl,html body.inapp.bgl{background-image:none!important;background-att
    lo desplace en la tarjeta gráfica sin volver a dibujar cada botón; en pantallas comunes (no retina) esto es lo que evita los tirones */
 html body aside#side nav#nav{background-color:inherit!important;will-change:scroll-position;contain:paint}
 html body aside#side nav#nav button:not(.on){-webkit-text-stroke:0}
+
+/* fluidez: el efecto de vidrio (desenfoque del fondo) solo en las tarjetas; botones, campos y listas no lo necesitan
+   (están sobre tarjetas casi blancas) y con cientos de ellos la tarjeta gráfica se satura al desplazar */
+html body:not(#_) :is(input,select,textarea,.btn,button,.tag),html body:not(#_) #view :is(.card,.kpi,.lbox,.fam,.col,.cal div,.mood div){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 </style>
 <script>
 (function(){
