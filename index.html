@@ -1974,7 +1974,7 @@ const printDoc=(title,body)=>{const w=window.open('','_blank');if(!w){toast('Per
  w.document.write('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d1d20;margin:28px}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:22px 0 8px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #d9d9df;padding:6px 8px;text-align:left}th{background:#f3f3f6}.mu{color:#6b6b73;font-size:12px}.grid{display:flex;flex-wrap:wrap;gap:14px}.qr{border:1px solid #d9d9df;border-radius:10px;padding:12px;width:180px;text-align:center;break-inside:avoid}.qr img{width:150px;height:150px}.hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #1d1d20;padding-bottom:10px}.hd img{height:54px}.firmas{display:flex;justify-content:space-around;margin-top:60px}.firmas div{border-top:1px solid #1d1d20;width:200px;text-align:center;padding-top:6px;font-size:12px}@media print{body{margin:12mm}}</style></head><body>'+body+'<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print()},250)}<\/scr'+'ipt></body></html>');w.document.close()};
 const head=()=>{const i=S.inst||0,lg=typeof LG!=='undefined'&&LG[i];return `<div class="hd">${lg?`<img src="${lg}" alt="">`:''}<div><h1>${esc(S.col||INST[i]||'')}</h1><div class="mu">Generado el ${fD(hoy())}</div></div></div>`};
 const loadJs=(src,test)=>new Promise((ok,ko)=>{if(test())return ok();const s=document.createElement('script');s.src=src;s.onload=()=>test()?ok():ko(new Error('x'));s.onerror=()=>ko(new Error('No se pudo cargar '+src));document.head.appendChild(s)});
-const rr=()=>{const y=scrollY;V[S.v]();scrollTo(0,y)};
+const rr=()=>{const y=scrollY,prev=new Set([...document.querySelectorAll('#view [data-ak]')].map(e=>e.dataset.ak));V[S.v]();scrollTo(0,y);try{window.ndmAnimNew&&ndmAnimNew(prev)}catch(e){}};
 const title=(k,label,pa)=>{const t=$('title');if(t)t.innerHTML=`<span class="crumb">${esc(K[k])} › ${pa?esc(pa)+' › ':''}</span>${esc(label)}`};
 
 /* ---------- definición de las tablas editables: [campo, etiqueta, tipo, opciones] ---------- */
@@ -2424,7 +2424,7 @@ window.ndmBioReg=function(n){const p=bioPers().find(x=>x.n===n);if(!p)return;con
  let m=$('bio_m');if(m)m.remove();m=document.createElement('div');m.id='bio_m';
  m.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(15,18,30,.5);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px';
  m.onclick=ev=>{if(ev.target===m)ndmBioClose()};
- m.innerHTML=`<div style="background:#fff;border-radius:18px;max-width:1000px;width:100%;padding:20px 22px;box-shadow:0 20px 60px #0004">
+ m.innerHTML=`<div class="ndm-pop" style="background:#fff;border-radius:18px;max-width:1000px;width:100%;padding:20px 22px;box-shadow:0 20px 60px #0004">
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><h3 style="margin:0">Registro biométrico</h3><p class="note" style="margin:4px 0 0"><b>${esc(n)}</b> · ${esc(p.g||'—')}${p.dni?' · DNI '+esc(p.dni):''}</p></div><button class="btn g" onclick="ndmBioClose()">Cerrar</button></div>
   ${b.priv.cons&&bioP==='alumnos'?`<label style="display:flex;gap:8px;align-items:center;font-weight:500;margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#fff7e6"><input id="bm_cons" type="checkbox" style="width:auto"${e.cons?' checked':''} onchange="ndmBioCons(this.checked)">El padre, madre o apoderado firmó la autorización para registrar los datos biométricos.</label>`:''}
   <div class="grid k2" style="margin-top:14px">
@@ -3003,7 +3003,7 @@ function plMat(c,ruta,nodo,titulo){const ce=plEdita(c),pid=pidOf(c),sf=plSafe(pi
  const items=M.length?M.map((m,i)=>{const ek='m:'+pid+':'+ruta+':'+i,ed=PL.ed===ek;
    return `<div class="plm">${plChip(m)}${ed?`<input type="text" id="pl_in" value="${qa(m.n)}" style="max-width:320px;padding:5px 9px" onkeydown="if(event.key==='Enter')ndmPlMatSave('${pid}','${ruta}',${i});if(event.key==='Escape')ndmPlEd('')"><button class="btn g" title="Guardar" onclick="ndmPlMatSave('${pid}','${ruta}',${i})">✔</button><button class="btn g" title="Cancelar" onclick="ndmPlEd('')">↩</button>`
     :`<a href="${qa(m.url)}" ${m.t==='link'?'target="_blank" rel="noopener"':`download="${qa(m.n)}"`} class="plml">${esc(m.n)}</a><span class="note" style="margin:0">${m.t==='link'?esc((m.url.replace(/^https?:\/\//,'').split('/')[0])||'link'):plTam(m.s||0)}${m.f?' · '+fD(m.f):''}</span>${ce?`<span class="pla"><button class="btn g" title="Editar" onclick="ndmPlEd('${ek}')">✏️</button><button class="btn g" title="Quitar" onclick="ndmPlMatDel('${pid}','${ruta}',${i})">✖</button></span>`:''}`}</div>`}).join(''):'<p class="note" style="margin:2px 0 6px">Aún no hay material.</p>';
- return `<div class="plmat"><div class="note" style="margin:0 0 6px;font-weight:700;color:inherit">${titulo}</div>
+ return `<div class="plmat" data-ak="m:${pid}:${ruta}"><div class="note" style="margin:0 0 6px;font-weight:700;color:inherit">${titulo}</div>
   ${ce?`<textarea rows="2" placeholder="Descripción o indicaciones (opcional)" onchange="ndmPlDesc('${pid}','${ruta}',this.value)" style="margin-bottom:8px">${esc(nodo.d||'')}</textarea>`:(nodo.d?`<p style="margin:0 0 8px">${esc(nodo.d)}</p>`:'')}
   ${items}
   ${ce?`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
@@ -3014,7 +3014,7 @@ function plMat(c,ruta,nodo,titulo){const ce=plEdita(c),pid=pidOf(c),sf=plSafe(pi
    <p class="note" style="margin:6px 0 0">Documentos de hasta 3 MB (PDF, Word, Excel, PowerPoint, imágenes…). Para archivos más grandes o videos, sube el archivo a Drive o YouTube y agrega el link.</p>`:''}</div>`}
 function plNodo(c,ruta,nodo,nivel){const pid=pidOf(c),key=pid+':'+ruta,ab=PL.o.has(key),ce=plEdita(c),edit=PL.ed===key,ic=plNum(c,ruta,nivel),sangria=nivel*24,hijos=nivel===0?nodo.us:nivel===1?nodo.c:null,nm=(nodo.m||[]).length,
   sub=nivel===0?(hijos||[]).length+' unidad'+((hijos||[]).length===1?'':'es'):nivel===1?(hijos||[]).length+' clase'+((hijos||[]).length===1?'':'s'):(nm?nm+' material'+(nm===1?'':'es'):'sin material');
- const cab=`<div class="pln${nivel===2?' plk':''}" style="margin-left:${sangria}px">${plFlecha(ab,`ndmPlT('${key}')`)}
+ const cab=`<div class="pln${nivel===2?' plk':''}" data-ak="n:${key}" style="margin-left:${sangria}px">${plFlecha(ab,`ndmPlT('${key}')`)}
   ${ic}${edit?`<input type="text" id="pl_in" value="${qa(nodo.n)}" style="max-width:340px;padding:5px 9px" onkeydown="if(event.key==='Enter')ndmPlSave('${pid}','${ruta}');if(event.key==='Escape')ndmPlEd('')"><button class="btn g" title="Guardar" onclick="ndmPlSave('${pid}','${ruta}')">✔</button><button class="btn g" title="Cancelar" onclick="ndmPlEd('')">↩</button>`
    :`<b class="pll${nivel===2?' plc':''}" onclick="ndmPlT('${key}')">${esc(nodo.n)}</b><span class="note" style="margin:0">· ${sub}</span>${ce?`<span class="pla"><button class="btn g" title="Editar" onclick="ndmPlEd('${key}')">✏️</button><button class="btn g" title="Quitar" onclick="ndmPlDel('${pid}','${ruta}')">✖</button></span>`:''}`}</div>`;
  if(!ab)return cab;
@@ -3024,10 +3024,10 @@ function plNodo(c,ruta,nodo,nivel){const pid=pidOf(c),key=pid+':'+ruta,ab=PL.o.h
  return cab+ch+add}
 const silS=c=>{const P=planS(),k='s:'+pidDe(c);if(!P[k]||typeof P[k]!=='object')P[k]={n:'Sílabo',m:[]};return P[k]};
 function plSilabo(c){const pid=pidOf(c),key=pid+':s',ab=PL.o.has(key),S2=(planS()['s:'+pid])||{n:'Sílabo',m:[]},nm=(S2.m||[]).length;
- return `<div class="pln pls">${plFlecha(ab,`ndmPlT('${key}')`)}${plIc('s')}<b class="pll" onclick="ndmPlT('${key}')">Sílabo</b><span class="note" style="margin:0">· ${nm?nm+' archivo'+(nm===1?'':'s')+' o link'+(nm===1?'':'s'):'aún no se sube'}</span></div>`
+ return `<div class="pln pls" data-ak="s:${pid}">${plFlecha(ab,`ndmPlT('${key}')`)}${plIc('s')}<b class="pll" onclick="ndmPlT('${key}')">Sílabo</b><span class="note" style="margin:0">· ${nm?nm+' archivo'+(nm===1?'':'s')+' o link'+(nm===1?'':'s'):'aún no se sube'}</span></div>`
   +(ab?`<div style="margin-left:60px">${plMat(c,'s',S2,plEdita(c)?'Sílabo del curso: sube el documento o pega su link':'Sílabo del curso')}</div>`:'')}
 function plArbol(c){const ce=plEdita(c),p=ce?planDe(c,true):(planDe(c,false)||VPL.get(pidOf(c))||(VPL.set(pidOf(c),plan0()),VPL.get(pidOf(c)))),n=planCuenta(p);
- return `<div class="plbox"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px"><b>Plan de ${esc(c.n)} · ${esc(c.g||'')}</b><span class="note" style="margin:0">${n.b} bimestres · ${n.us} unidades · ${n.k} clases</span></div>
+ return `<div class="plbox" data-ak="p:${pidOf(c)}"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px"><b>Plan de ${esc(c.n)} · ${esc(c.g||'')}</b><span class="note" style="margin:0">${n.b} bimestres · ${n.us} unidades · ${n.k} clases</span></div>
   ${plSilabo(c)}
   ${p.map((b,i)=>plNodo(c,String(i),b,0)).join('')}
   ${ce?`<div style="margin-top:4px"><button type="button" class="pladd" onclick="ndmPlAdd('${pidOf(c)}','')">＋ Agregar bimestre</button></div>`:'<p class="note" style="margin:6px 0 0">Solo el docente del curso y la Administración pueden editar este contenido.</p>'}</div>`}
@@ -3038,7 +3038,7 @@ function tablaCursosPlan(flt){const k='cursos',D=DEF[k],l=L(k),ce=CE();
   const fila=ed&&ed[0]===k&&ed[1]===i
    ?`<tr>${tog}${D.cols.map(c=>`<td>${input('se_',c,x[c[0]])}</td>`).join('')}<td></td><td style="white-space:nowrap"><button class="btn g" title="Guardar" onclick="ndmSchSave('${k}',${i})">✔</button> <button class="btn g" title="Cancelar" onclick="ndmSchCancel()">↩</button></td></tr>`
    :`<tr>${tog}${D.cols.map(c=>`<td>${cell(k,c,x[c[0]],x)}</td>`).join('')}<td><span class="note" style="margin:0;white-space:nowrap">${n.b} bim · ${n.us} und · ${n.k} clases</span></td>${ce?`<td style="white-space:nowrap"><button class="btn g" title="Editar" onclick="ndmSchEd('${k}',${i})">✏️</button> <button class="btn g" title="Eliminar" onclick="ndmSchDel('${k}',${i})">✖</button></td>`:''}</tr>`;
-  return fila+(ab?`<tr class="plrow"><td></td><td colspan="${D.cols.length+1+(ce?1:0)}">${plArbol(x)}</td></tr>`:'')}).join('');
+  return fila+(ab?`<tr class="plrow" data-ak="cp:${pidOf(x)}"><td></td><td colspan="${D.cols.length+1+(ce?1:0)}">${plArbol(x)}</td></tr>`:'')}).join('');
  return rows?`<table>${'<tr>'+th+'</tr>'}${rows}</table>`:'<p class="note">Aún no hay registros.</p>'}
 const plGuarda=()=>{try{DIRTY=Date.now()+8000;saveNow()}catch(e){}};
 const plRe=()=>{const y=scrollY;rr();scrollTo(0,y)};
@@ -3189,10 +3189,10 @@ function vRegNotasG(){const mis=cursosDelUsuario();const gs=grupos().filter(g=>L
   const bloque=grupos2.map(un=>{const n=NB.filter(x=>un?x.un===un:(!x.un||!uns.includes(x.un))),cls=un?clsDe(c,RG,b,un):[],gcl=[...cls,...(n.some(x=>!x.cl||!cls.includes(x.cl))?['']:[])];
     const fU=x=>x.c===c&&al.includes(x.a)&&(b==='Sin bimestre'?!x.bim:x.bim===b)&&(un?x.un===un:(!x.un||!uns.includes(x.un)));
     const clases=un?gcl.map((cl,q)=>{const m=n.filter(x=>cl?x.cl===cl:(!x.cl||!cls.includes(x.cl)));
-      return `<div class="rncl"><div class="rnuh">${cl?`<span class="pnum pnum-k">${q+1}</span>`:''}<b>${esc(cl||'Sin clase')}</b><span class="note" style="margin:0">${m.length} nota${m.length===1?'':'s'}${m.length?' · promedio '+f1(prom(m.map(x=>+x.n))):''}</span>${ce&&cl?`<button type="button" class="pladd" onclick="event.stopPropagation();ndmRnoAdd('${K(c)}','${b}','${K(un)}','${K(cl)}')">＋ Agregar nota</button>`:''}</div>
+      return `<div class="rncl" data-ak="rc:${qa(c)}:${b}:${qa(un)}:${qa(cl)}"><div class="rnuh">${cl?`<span class="pnum pnum-k">${q+1}</span>`:''}<b>${esc(cl||'Sin clase')}</b><span class="note" style="margin:0">${m.length} nota${m.length===1?'':'s'}${m.length?' · promedio '+f1(prom(m.map(x=>+x.n))):''}</span>${ce&&cl?`<button type="button" class="pladd" onclick="event.stopPropagation();ndmRnoAdd('${K(c)}','${b}','${K(un)}','${K(cl)}')">＋ Agregar nota</button>`:''}</div>
        ${m.length?table('notas',x=>fU(x)&&(cl?x.cl===cl:(!x.cl||!cls.includes(x.cl))),['c','bim','un','cl']):''}</div>`}).join(''):(n.length?table('notas',fU,['c','bim','un']):'');
     return `<div class="rnu"><div class="rnuh"><span class="pnum pnum-u">${un?'U'+(un.match(/\d+/)||[''])[0]:'—'}</span><b>${esc(un||'Sin unidad')}</b><span class="note" style="margin:0">${n.length} nota${n.length===1?'':'s'}${n.length?' · promedio '+f1(prom(n.map(x=>+x.n))):''}</span></div>${clases||'<p class="note" style="margin:4px 0 0">Aún no hay notas.</p>'}</div>`}).join('');
-  return cab+`<div class="rnb"><div class="tabs" style="flex-wrap:wrap;margin-bottom:10px">${tabs.map(x=>`<button class="${x===b?'on':''}" onclick="ndmRnoB('${qa(c).replace(/'/g,"\\'")}','${x}')">${x}</button>`).join('')}</div>${bloque}</div>`}).join('');
+  return cab+`<div class="rnb" data-ak="rb:${qa(c)}:${b}"><div class="tabs" style="flex-wrap:wrap;margin-bottom:10px">${tabs.map(x=>`<button class="${x===b?'on':''}" onclick="ndmRnoB('${qa(c).replace(/'/g,"\\'")}','${x}')">${x}</button>`).join('')}</div>${bloque}</div>`}).join('');
  return `<div class="card" style="margin-top:0"><label>Grado</label>${sel('rg_g',gs,RG,' onchange="ndmRgSel(this.value)"')}</div>`
   +(cs.length?card('Cursos de '+esc(RG),`<p class="note" style="margin-top:0">Despliega un curso para ver sus notas por bimestre, unidad y clase.</p><div class="rnl">${cuerpo}</div>`):card('Notas','<p class="note">Este grado aún no tiene cursos. Agrégalos en Cursos › Lista de cursos › Agregar curso.</p>'))}
 /* ---------- Notas › Récord académico: promedio por bimestre y detalle de cada nota ---------- */
@@ -3210,7 +3210,7 @@ function vRecord(){const A=alumnosVisibles();if(!A.length)return card('Récord a
  const rows=cs.map(c=>{const n=N.filter(x=>x.c===c),cu=L('cursos').find(x=>x.n===c&&x.g===gradoBase(a.g))||L('cursos').find(x=>x.n===c)||{};return {c,ar:areaDe(cu),d:cu.d||'',n,b:BIMS.map(B=>prom(n.filter(x=>x.bim===B).map(x=>+x.n))),p:prom(n.map(x=>+x.n))}}),pg=prom(rows.map(r=>r.p).filter(x=>x!=null));
  const tb=`<table><tr><th style="width:34px"></th><th>Área</th><th>Curso</th><th>Docente</th>${BIMS.map((b,i)=>`<th style="text-align:center;white-space:nowrap">${ROM[i]} Bim.</th>`).join('')}<th style="text-align:center">Promedio</th><th>Situación</th></tr>${rows.map(r=>{const ab=RCO.has(r.c),k=qa(r.c).replace(/'/g,"\\'");
    return `<tr><td>${plFlecha(ab,`ndmRcoT('${k}')`,'Ver cada nota')}</td><td>${esc(r.ar)}</td><td><b>${esc(r.c)}</b></td><td>${esc(r.d||'—')}</td>${r.b.map(v=>`<td style="text-align:center">${nota(v)}</td>`).join('')}<td style="text-align:center"><b>${nota(r.p)}</b></td><td>${r.p==null?'—':tag(r.p>=11?'Aprobado':'Desaprobado')}</td></tr>`
-    +(ab?`<tr class="plrow"><td></td><td colspan="${BIMS.length+6}">${rcDetalle(r,a)}</td></tr>`:'')}).join('')}
+    +(ab?`<tr class="plrow" data-ak="rd:${qa(r.c)}:${RCB[r.c]||BIMS[0]}"><td></td><td colspan="${BIMS.length+6}">${rcDetalle(r,a)}</td></tr>`:'')}).join('')}
   <tr><td></td><td colspan="3"><b>Promedio general</b></td>${BIMS.map((b,i)=>`<td style="text-align:center"><b>${nota(prom(rows.map(r=>r.b[i]).filter(x=>x!=null)))}</b></td>`).join('')}<td style="text-align:center"><b>${nota(pg)}</b></td><td></td></tr></table>`;
  return `<div class="card" style="margin-top:0"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">${A.length>1?`<div style="flex:1;min-width:260px"><label>Alumno</label>${sel('rca_a',A.map(x=>[x.n,x.n+' — '+(x.g||'')]),RCA,' onchange="ndmRcaSel(this.value)"')}</div>`:`<div style="flex:1"><b>${esc(a.n)}</b><div class="note" style="margin:2px 0 0">${esc(a.g||'')}</div></div>`}<button class="btn" onclick="ndmRecPdf()">Descargar</button></div></div>`
   +card('Récord académico de '+esc(a.n),`<p class="note" style="margin-top:0">${esc(a.g||'')} · Presiona la flecha de un curso para ver sus unidades y clases con la nota de cada una.</p>`+(rows.length?tb:'<p class="note">Aún no tiene cursos ni notas.</p>'))}
@@ -3380,7 +3380,7 @@ function vCursosGenerales(){const gs=soloMios(uniq(L('grados').map(g=>g.n)));if(
    return `<div class="card cgall" style="margin-top:14px"><div class="cgah"><h3 style="margin:0">${esc(g)}</h3><span class="cgpill">${C.length} área${C.length===1?'':'s'} · ${n} curso${n===1?'':'s'}</span>${ce?`<button class="btn g" style="margin-left:auto" onclick="ndmCgG('${qa(g).replace(/'/g,"\\'")}')">Editar</button>`:''}</div>
     <div class="cgallg">${C.map(([ar,cs])=>`<div><b class="cgan">${esc(ar)}</b><div>${cs.map(c=>`<span class="cgchip">${esc(c)}</span>`).join('')||'<span class="note" style="margin:0">Sin cursos</span>'}</div></div>`).join('')}</div></div>`}).join('')}
  const C=cgenDe(CGG)||cgenBase(CGG),R=L('cursos').filter(c=>c.g===CGG),reg=(ar,c)=>R.find(x=>sinTilde(x.n)===sinTilde(c)&&(!x.ar||x.ar===ar||areaDe(x)===ar));
- const areas=C.map(([ar,cs],i)=>`<div class="cga"><div class="cgah">${ce?`<input class="cgan cgin" type="text" value="${qa(ar)}" onchange="ndmCgRenArea(${i},this.value)" title="Cambiar el nombre del área">`:`<b class="cgan">${esc(ar)}</b>`}<span class="cgpill">${cs.length} curso${cs.length===1?'':'s'}</span>${ce?`<button type="button" class="cgdel" title="Quitar área" onclick="ndmCgDelArea(${i})">${cgX}</button>`:''}</div>
+ const areas=C.map(([ar,cs],i)=>`<div class="cga" data-ak="ga:${qa(CGG)}:${qa(ar)}:${cs.length}"><div class="cgah">${ce?`<input class="cgan cgin" type="text" value="${qa(ar)}" onchange="ndmCgRenArea(${i},this.value)" title="Cambiar el nombre del área">`:`<b class="cgan">${esc(ar)}</b>`}<span class="cgpill">${cs.length} curso${cs.length===1?'':'s'}</span>${ce?`<button type="button" class="cgdel" title="Quitar área" onclick="ndmCgDelArea(${i})">${cgX}</button>`:''}</div>
    <div class="cgcs">${cs.map((c,j)=>{const r=reg(ar,c);return `<span class="cgchip${r?' on':''}" title="${r?'Registrado en Lista de cursos'+(r.d?' · '+qa(r.d):''):'Aún no está en Lista de cursos'}">${r?cgChk:''}${esc(c)}${ce?`<button type="button" onclick="ndmCgDelCurso(${i},${j})" title="Quitar">${cgX}</button>`:''}</span>`}).join('')||'<span class="note" style="margin:0">Sin cursos</span>'}</div>
    ${ce?`<div class="cgadd"><input type="text" id="cg_nc_${i}" placeholder="Nuevo curso" onkeydown="if(event.key==='Enter')ndmCgAddCurso(${i})"><button type="button" onclick="ndmCgAddCurso(${i})">Agregar</button></div>`:''}</div>`).join('');
  return barra+card('Áreas y cursos de '+esc(CGG),`<div class="cggrid">${areas}${ce?`<div class="cga cganew"><b class="cgan">Nueva área</b><p class="note" style="margin:4px 0 10px">Agrega un área y luego sus cursos.</p><div class="cgadd"><input type="text" id="cg_na" placeholder="Nombre del área" onkeydown="if(event.key==='Enter')ndmCgAddArea()"><button type="button" onclick="ndmCgAddArea()">Agregar área</button></div></div>`:''}</div>`)}
@@ -4715,10 +4715,14 @@ window.ndmAnim=function(full){if(RM)return;const v=$('view');if(!v)return;
  v.querySelectorAll('.bar i').forEach((b,j)=>cls(b,'ndm-bar',150+Math.min(j*25,400)));
  v.querySelectorAll('.kpi b').forEach(count);
  v.querySelectorAll('.fam,.col').forEach((c,j)=>cls(c,'ndm-fade',100+Math.min(j*20,400)))};
+/* al desplegar algo (plan de cursos, notas, récord, materiales, áreas): solo se anima lo que aparece */
+window.ndmAnimNew=function(prev){if(RM)return;const v=$('view');if(!v)return;let k=0;
+ v.querySelectorAll('[data-ak]').forEach(el=>{if(prev.has(el.dataset.ak))return;const big=/^(p|rb|rd|cp|m):/.test(el.dataset.ak);cls(el,big?'ndm-up':'ndm-fade',Math.min(k++*35,300))})};
+document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('#slogo');if(!l||!S.user)return;try{ndmSub('comunicados','')}catch(x){try{SUB.comunicados='';go('comunicados')}catch(y){}}});
 let firstNav=true;
 function navIn(){if(RM||!firstNav)return;const n=$('nav');if(!n||!n.children.length)return;firstNav=false;[...n.children].forEach((b,j)=>cls(b,'ndm-left',80+j*30));const f=$('sbft');if(f)cls(f,'ndm-up',300)}
 const og=go;go=window.go=function(){const r=og.apply(this,arguments);try{navIn();ndmAnim(true)}catch(e){}return r};
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#view .tabs button');if(b)setTimeout(()=>{try{ndmAnim(false)}catch(x){}},0)},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#view .tabs button');if(b&&b.closest('.rnb,.plrow'))return;if(b)setTimeout(()=>{try{ndmAnim(false)}catch(x){}},0)},true);
 })();
 </script>
 
@@ -4963,6 +4967,13 @@ table.grp tr.dgn>td[rowspan]{vertical-align:top;padding-top:12px}
 .rcu td{background:color-mix(in srgb,var(--red) 5%,#fff)}
 .rncl{margin:6px 0 6px 18px;padding:6px 0 6px 12px;border-left:2px solid color-mix(in srgb,var(--red) 25%,#fff)}
 table.rcd tr.rcb td{background:color-mix(in srgb,var(--red) 8%,#fff);font-size:13px}
+</style>
+<style>
+/* logo del menú: lleva a Comunicados */
+html body aside#side #slogo{cursor:pointer;transition:transform .2s ease}
+html body aside#side #slogo:hover{transform:scale(1.03)}
+html body aside#side #slogo:active{transform:scale(.98)}
+tr.ndm-up>td,tr.ndm-fade>td{animation:inherit}
 </style>
 <!-- ======== Logos transparentes y con letras blancas: el fondo y los colores se adaptan al logo ======== -->
 <script>
