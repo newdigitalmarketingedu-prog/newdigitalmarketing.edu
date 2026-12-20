@@ -2431,7 +2431,8 @@ let FW=null,FWok=null,FWid=0;const FWcb={};
 function faWorker(){if(FWok)return FWok;
  const code=`importScripts('${FA_URL}/dist/face-api.js');let listo=null;const cv=new OffscreenCanvas(480,360);
  async function ini(){faceapi.env.setEnv({Canvas:OffscreenCanvas,CanvasRenderingContext2D:OffscreenCanvasRenderingContext2D,Image:class{},ImageData,Video:class{},createCanvasElement:()=>new OffscreenCanvas(1,1),createImageElement:()=>{throw new Error('img')},createVideoElement:()=>{throw new Error('video')},fetch:self.fetch.bind(self),readFile:()=>{throw new Error('fs')}});
-  try{await faceapi.tf.setBackend('webgl')}catch(e){}await faceapi.tf.ready();const m='${FA_URL}/model';
+  /* WebAssembly en el hilo aparte: usa solo el procesador y no compite con la tarjeta gráfica que dibuja la página */
+  try{faceapi.tf.setWasmPaths('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/');if(!await faceapi.tf.setBackend('wasm'))throw 0}catch(e){try{await faceapi.tf.setBackend('webgl')}catch(x){}}await faceapi.tf.ready();const m='${FA_URL}/model';
   await faceapi.nets.tinyFaceDetector.loadFromUri(m);await faceapi.nets.faceLandmark68TinyNet.loadFromUri(m);await faceapi.nets.faceRecognitionNet.loadFromUri(m);
   /* primera lectura en blanco: prepara la tarjeta gráfica para que la primera persona no espere */
   try{await faceapi.detectAllFaces(new OffscreenCanvas(160,120),new faceapi.TinyFaceDetectorOptions({inputSize:416})).withFaceLandmarks(true).withFaceDescriptors()}catch(e){}return faceapi.tf.getBackend()}
@@ -2444,7 +2445,7 @@ function faWorker(){if(FWok)return FWok;
  /* cada cámara: el hilo aparte lee sus cuadros directamente y solo avisa a la página cuando ve una cara */
  const CAMS={};let calma=0;const pausa=ms=>new Promise(r=>setTimeout(r,ms));
  async function camLoop(id){const c=CAMS[id];await listo;
-  while(c.on){await pausa(c.vacio>2?500:150);while(c.on&&(Date.now()<calma||Date.now()<c.hasta))await pausa(Math.max(calma,c.hasta)-Date.now());if(!c.on)break;
+  while(c.on){await pausa(c.vacio>2?200:60);while(c.on&&(Date.now()<calma||Date.now()<c.hasta))await pausa(Math.max(calma,c.hasta)-Date.now());if(!c.on)break;
    let fr=null;try{let r=await c.rd.read();if(r.done)break;r.value.close();r=await c.rd.read();if(r.done)break;fr=r.value}catch(e){break}
    try{const res=await analiza(fr,fr.displayWidth,fr.displayHeight,(c.vacio||0)%3===0);fr=null;if(res.f.length){c.vacio=0;postMessage({ev:'cara',cam:id,f:res.f})}else c.vacio=(c.vacio||0)+1}catch(e){try{fr&&fr.close()}catch(x){}}}
   try{c.rd.cancel()}catch(e){}delete CAMS[id]}
@@ -2461,9 +2462,9 @@ function faWorker(){if(FWok)return FWok;
  return FWok}
 /* mientras navegas (clic, tecla o rueda), el reconocimiento cede el paso un momento */
 let calmaT=0;const calmar=ms=>{if(!FW||!bioAsOn())return;const n=Date.now();if(n-calmaT<250)return;calmaT=n;FW.postMessage({cmd:'calma',ms})};
-['pointerdown','keydown','wheel'].forEach(ev=>addEventListener(ev,()=>calmar(900),{passive:true,capture:true}));
+['pointerdown','keydown','wheel'].forEach(ev=>addEventListener(ev,()=>calmar(450),{passive:true,capture:true}));
 /* al cambiar de módulo también se le da prioridad a la página */
-setTimeout(()=>{['go','ndmSub'].forEach(n=>{const f=window[n];if(typeof f==='function'&&!f.__calma){const w=function(){calmar(1000);return f.apply(this,arguments)};w.__calma=1;try{window[n]=w;if(n==='go')go=w}catch(e){}}})},0);
+setTimeout(()=>{['go','ndmSub'].forEach(n=>{const f=window[n];if(typeof f==='function'&&!f.__calma){const w=function(){calmar(450);return f.apply(this,arguments)};w.__calma=1;try{window[n]=w;if(n==='go')go=w}catch(e){}}})},0);
 function faCall(msg,tr){return new Promise(res=>{const id=++FWid;FWcb[id]=res;FW.postMessage({...msg,id},tr||[])})}
 window.ndmFaWorker=faWorker;
 /* busca rostros: primero el detector rápido; si no encuentra (lentes, luz, distancia), prueba con otro tamaño y con el detector de respaldo */
@@ -2725,7 +2726,7 @@ async function baCam(c,caras,umbral,tok){const g=$('ba_cams')||document.body;let
  const compara=dd=>{const d=vNorm(dd),per={};caras.forEach(cc=>{const s=vSim(d,cc.v);if(!per[cc.k]||s>per[cc.k].s)per[cc.k]={s,cc}});
    const R2=Object.values(per).sort((a,b)=>b.s-a.s),best=R2[0]&&R2[0].cc,bs=R2[0]?R2[0].s:0,seg=R2[1]?R2[1].s:0;
    let ok=best&&bs>=umbral;if(!ok&&best&&bs>=umbral-7&&bs-seg>=10){ok=o.cand===best.k&&Date.now()-o.candT<4000;o.cand=best.k;o.candT=Date.now()}else if(ok)o.cand='';
-   if(ok){const m=bioMarca(best.p,'Rostro');if(m){bioAviso(m);eqUso(c.id,c.n,'Cámara',c.con,'Rostro',!m.rep);if(m.rep){o.next=Date.now()+1500;if(o.mstp&&FW)FW.postMessage({cmd:'espera',cam:c.id,ms:4000})}}}else bmMsg('ba_st','Rostro no reconocido en «'+c.n+'» ('+bs+' %). Acércate y mira de frente.',false)};
+   if(ok){const m=bioMarca(best.p,'Rostro');if(m){bioAviso(m);eqUso(c.id,c.n,'Cámara',c.con,'Rostro',!m.rep);if(m.rep){o.next=Date.now()+1500;if(o.mstp&&FW)FW.postMessage({cmd:'espera',cam:c.id,ms:400})}}}else bmMsg('ba_st','Rostro no reconocido en «'+c.n+'» ('+bs+' %). Acércate y mira de frente.',false)};
  o.onCara=f=>{if(BA.stop!==o.tok)return;compara(f[0].d)};
  if(o.mstp)return true;
  o.t=WT.set(async()=>{if(!document.hidden)baHold();if(o.busy)return;const ahora=Date.now();if(o.next&&ahora<o.next)return;o.busy=true;
