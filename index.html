@@ -5539,6 +5539,11 @@ html body aside#side #sbft *{transition:none!important;animation:none!important}
 html body.bgl,html body.inapp.bgl{background-image:none!important;background-attachment:scroll!important}
 #view .card:has(table tr:nth-child(12)),#view .card.scroll{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(255,255,255,.93)!important}
 #view table tr{contain:layout style}
+
+/* menú lateral con muchos módulos desplegados: el fondo del menú es opaco (mismo color del panel) para que el navegador
+   lo desplace en la tarjeta gráfica sin volver a dibujar cada botón; en pantallas comunes (no retina) esto es lo que evita los tirones */
+html body aside#side nav#nav{background-color:inherit!important;will-change:scroll-position;contain:paint}
+html body aside#side nav#nav button:not(.on){-webkit-text-stroke:0}
 </style>
 <script>
 (function(){
