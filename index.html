@@ -2422,6 +2422,31 @@ function faLoad(){if(faP)return faP;
    /* detector de respaldo (más preciso con lentes o poca luz): se carga después, sin hacer esperar */
    faceapi.nets.ssdMobilenetv1.loadFromUri(m).catch(()=>{})})
   .catch(e=>{faP=null;throw e});return faP}
+/* ===== Reconocimiento facial en un hilo aparte (Web Worker) =====
+   Todo el trabajo pesado (detectar la cara y calcular su «huella») corre fuera de la página, así la plataforma
+   sigue fluida mientras la cámara marca asistencia. Si el navegador no lo permite, se usa el método anterior. */
+let FW=null,FWok=null,FWid=0;const FWcb={};
+function faWorker(){if(FWok)return FWok;
+ const code=`importScripts('${FA_URL}/dist/face-api.js');let listo=null;const cv=new OffscreenCanvas(480,360);
+ async function ini(){faceapi.env.setEnv({Canvas:OffscreenCanvas,CanvasRenderingContext2D:OffscreenCanvasRenderingContext2D,Image:class{},ImageData,Video:class{},createCanvasElement:()=>new OffscreenCanvas(1,1),createImageElement:()=>{throw new Error('img')},createVideoElement:()=>{throw new Error('video')},fetch:self.fetch.bind(self),readFile:()=>{throw new Error('fs')}});
+  try{await faceapi.tf.setBackend('webgl')}catch(e){}await faceapi.tf.ready();const m='${FA_URL}/model';
+  await faceapi.nets.tinyFaceDetector.loadFromUri(m);await faceapi.nets.faceLandmark68TinyNet.loadFromUri(m);await faceapi.nets.faceRecognitionNet.loadFromUri(m);
+  /* primera lectura en blanco: prepara la tarjeta gráfica para que la primera persona no espere */
+  try{await faceapi.detectAllFaces(new OffscreenCanvas(160,120),new faceapi.TinyFaceDetectorOptions({inputSize:416})).withFaceLandmarks(true).withFaceDescriptors()}catch(e){}return faceapi.tf.getBackend()}
+ onmessage=async e=>{const d=e.data;try{if(!listo)listo=ini();const be=await listo;if(d.ping){postMessage({id:d.id,be});return}
+  const bm=d.bm,k=Math.min(1,480/bm.width),W=Math.round(bm.width*k),H=Math.round(bm.height*k);if(cv.width!==W){cv.width=W;cv.height=H}cv.getContext('2d').drawImage(bm,0,0,W,H);bm.close();
+  const T=faceapi.TinyFaceDetectorOptions;let op=new T({inputSize:416,scoreThreshold:.45}),c=await faceapi.detectAllFaces(cv,op);
+  if(!c.length&&d.resp){op=new T({inputSize:224,scoreThreshold:.4});c=await faceapi.detectAllFaces(cv,op)}
+  c=c.filter(x=>x.box.width>=W*.1);if(!c.length){postMessage({id:d.id,W,f:[]});return}
+  const r=await faceapi.detectAllFaces(cv,op).withFaceLandmarks(true).withFaceDescriptors();
+  const f=r.filter(x=>x.detection.box.width>=W*.1).sort((a,b)=>b.detection.box.width-a.detection.box.width).slice(0,1).map(x=>({w:x.detection.box.width,d:Array.from(x.descriptor)}));
+  postMessage({id:d.id,W,f})}catch(err){postMessage({id:d.id,err:String(err&&err.message||err)})}}`;
+ FWok=new Promise((ok,ko)=>{try{if(typeof OffscreenCanvas==='undefined'||typeof Worker==='undefined')throw new Error('sin worker');
+   FW=new Worker(URL.createObjectURL(new Blob([code],{type:'text/javascript'})));FW.onmessage=e=>{const f=FWcb[e.data.id];if(f){delete FWcb[e.data.id];f(e.data)}};FW.onerror=e=>{ko(new Error('worker'))};
+   faCall({ping:1}).then(r=>r.err?ko(new Error(r.err)):ok(r.be)).catch(ko);setTimeout(()=>ko(new Error('tiempo')),90000)}catch(e){ko(e)}}).catch(e=>{try{FW&&FW.terminate()}catch(x){}FW=null;throw e});
+ return FWok}
+function faCall(msg,tr){return new Promise(res=>{const id=++FWid;FWcb[id]=res;FW.postMessage({...msg,id},tr||[])})}
+window.ndmFaWorker=faWorker;
 /* busca rostros: primero el detector rápido; si no encuentra (lentes, luz, distancia), prueba con otro tamaño y con el detector de respaldo */
 async function detCaras(src,thr){const T=faceapi.TinyFaceDetectorOptions,full=o=>faceapi.detectAllFaces(src,o).withFaceLandmarks(true).withFaceDescriptors();
  let r=await full(new T({inputSize:416,scoreThreshold:thr||.45}));if(r.length)return r;
@@ -2634,9 +2659,11 @@ function vBioAs(){const b=bioD();setTimeout(bioAsInit,30);
  +card('Equipos de todas las computadoras',`<div id="eq_all">${eqTodas()}</div>`)
  +card('Asistencia biométrica de hoy',`<div id="ba_tab">${bioAsTabla()}</div>`)}
 async function bioAsInit(){if(!$('ba_dev'))return;const b=bioD();if(bioAsOn()){baHold();bmMsg('ba_st','Marcación activa'+(Object.keys(BA.cams).length?' en '+Object.keys(BA.cams).length+' cámara'+(Object.keys(BA.cams).length>1?'s':''):'')+(BA.hOn?' · lector de huella':'')+'. Sigue marcando aunque cambies de módulo.',true)}$('ba_dev').innerHTML='<p class="note" style="margin:0">Buscando equipos…</p>';
+ /* se prepara el reconocimiento en el hilo aparte desde que se abre el módulo: al iniciar, la marcación responde de inmediato */
+ if(b.met.facial&&Object.values(bioF()).some(x=>x&&x.d))faWorker().catch(()=>{});
  await ndmEqScan();if(!$('ba_dev'))return;
  const F=bioF(),hayF=Object.values(F).some(x=>x&&x.d),hayH=Object.values(F).some(x=>x&&x.ht&&Object.keys(x.ht).length);
- if(b.reg.auto!==false&&!bioAsOn()&&((b.met.facial&&EQ.cams.length&&hayF)||(b.met.huella&&EQ.usb&&hayH)))ndmBioAsToggle(true);
+ if(b.reg.auto!==false&&!bioAsOn()&&!BA.starting&&!baOff()&&((b.met.facial&&EQ.cams.length&&hayF)||(b.met.huella&&EQ.usb&&hayH)))ndmBioAsToggle(true);
  else if(!hayF&&!hayH)bmMsg('ba_st','Aún no hay rostros ni huellas registrados: regístralos en «Configuración biométrica».',false)}
 /* reloj en un «worker»: el navegador no lo frena cuando la pestaña queda en segundo plano, así la cámara sigue reconociendo rostros */
 const WT=(()=>{let w=null,n=0;const cb={};try{w=new Worker(URL.createObjectURL(new Blob(["const T={};onmessage=e=>{const d=e.data;if(d.a==='s')T[d.id]=setInterval(()=>postMessage(d.id),d.ms);else{clearInterval(T[d.id]);delete T[d.id]}}"],{type:'text/javascript'})));w.onmessage=e=>{const f=cb[e.data];if(f)f()}}catch(e){w=null}
@@ -2652,38 +2679,68 @@ function baHold(){const on=bioAsOn(),g=$('ba_cams');let h=$('ba_hold');
  if(g){const bt=$('ba_btn');if(bt)bt.textContent='Detener marcación'}}
 setInterval(baHold,1000);
 /* si la marcación estaba activa y se recarga la página o se vuelve a entrar, se reanuda sola (solo se apaga con «Detener marcación») */
-const baKey=()=>'ndm:baOn:'+(S.col||S.inst||'');function baFlag(on){try{on?localStorage.setItem(baKey(),'1'):localStorage.removeItem(baKey())}catch(e){}}
+const baKey=()=>'ndm:baOn:'+(S.col||S.inst||'');/* «Detener» manual: no vuelve a encenderse sola al entrar al módulo hasta que se presione «Iniciar marcación» */
+function baOff(v){const k='ndm:baOff:'+(S.col||S.inst||'');try{if(v===undefined)return localStorage.getItem(k)==='1';v?localStorage.setItem(k,'1'):localStorage.removeItem(k)}catch(e){}return false}
+function baFlag(on){try{on?localStorage.setItem(baKey(),'1'):localStorage.removeItem(baKey())}catch(e){}}
 let baRe=0;setInterval(async()=>{try{if(baRe||!S.user||bioAsOn()||localStorage.getItem(baKey())!=='1')return;if(window.ndmSubOk&&!ndmSubOk('asistencia','biom'))return;
  baRe=1;await eqCams();const b=bioD();if(b.met.huella)EQ.usb=await bioDetUsb();await ndmBioAsToggle(true)}catch(e){}finally{setTimeout(()=>{baRe=0},20000)}},4000);
-function bioAsStop(){BA.hOn=false;BA.stop++;Object.values(BA.cams||{}).forEach(c=>{WT.clear(c.t);c.st.getTracks().forEach(t=>t.stop());if(c.box)c.box.remove()});BA.cams={};baHold();const g=$('ba_cams');if(g)g.innerHTML='';const b=$('ba_btn');if(b)b.textContent='Iniciar marcación';eqPinta()}
-async function baCam(c,caras,umbral){const g=$('ba_cams')||document.body;let st;
+function bioAsStop(){BA.hOn=false;BA.stop++;BA.starting=0;Object.values(BA.cams||{}).forEach(c=>{camApaga(c)});BA.cams={};(BA.huerf||[]).forEach(s=>{try{s.getTracks().forEach(t=>t.stop())}catch(e){}});BA.huerf=[];baHold();const g=$('ba_cams');if(g)g.innerHTML='';const b=$('ba_btn');if(b)b.textContent='Iniciar marcación';eqPinta()}
+/* apaga de verdad una cámara: detiene el reloj y la señal, suelta el <video> y quita su recuadro */
+function camApaga(c){try{WT.clear(c.t)}catch(e){}try{c.st.getTracks().forEach(t=>t.stop())}catch(e){}try{if(c.v){c.v.pause();c.v.srcObject=null}}catch(e){}c.ic=null;if(c.box)c.box.remove()}
+async function baCam(c,caras,umbral,tok){const g=$('ba_cams')||document.body;let st;
  try{st=await navigator.mediaDevices.getUserMedia({video:{deviceId:c.id&&!/^cam\d/.test(c.id)?{exact:c.id}:undefined,width:{ideal:640},height:{ideal:480}},audio:false})}catch(e){return false}
+ /* si se presionó «Detener» mientras la cámara encendía, se apaga al instante */
+ if(tok!=null&&BA.stop!==tok){st.getTracks().forEach(x=>x.stop());return false}
+ if(BA.cams[c.id])camApaga(BA.cams[c.id]);
  const tr=st.getVideoTracks()[0];if(tr&&tr.label&&/^Cámara \d/.test(c.n)){c.n=tr.label;c.con=conCam(tr.label)}
  const box=document.createElement('div');box.style.cssText='position:relative';box.innerHTML=`<video playsinline muted style="width:100%;border-radius:12px;background:#000;object-fit:cover;aspect-ratio:4/3;transform:scaleX(-1)"></video><div style="position:absolute;left:8px;bottom:8px;right:8px;display:flex;justify-content:space-between;gap:6px;font-size:11px"><span style="background:#000a;color:#fff;padding:3px 8px;border-radius:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.n)}</span><span style="background:#000a;color:#fff;padding:3px 8px;border-radius:8px;white-space:nowrap">${esc(c.con)}</span></div>`;g.appendChild(box);
  const v=box.querySelector('video');v.srcObject=st;try{await v.play()}catch(e){}
- const o={st,v,t:0,busy:false};BA.cams[c.id]=o;baHold();
+ const o={st,v,t:0,busy:false,tok};BA.cams[c.id]=o;baHold();
  o.box=box;try{if(window.ImageCapture&&tr)o.ic=new ImageCapture(tr)}catch(e){}o.cv=document.createElement('canvas');
- o.t=WT.set(async()=>{if(!document.hidden)baHold();if(v.paused)try{v.play()}catch(e){}if(o.busy)return;o.busy=true;
-  try{/* en segundo plano el navegador puede dejar de pintar el <video>: se toma el cuadro directo de la cámara */
-   let src=v,W=v.videoWidth;if((document.hidden||v.readyState<2)&&o.ic){try{const bm=await o.ic.grabFrame();o.cv.width=bm.width;o.cv.height=bm.height;o.cv.getContext('2d').drawImage(bm,0,0);bm.close&&bm.close();src=o.cv;W=bm.width}catch(e){if(v.readyState<2){o.busy=false;return}}}
-   else if(v.readyState<2){o.busy=false;return}
-   /* sin nadie frente a la cámara, el respaldo (más pesado) se intenta solo 1 de cada 3 lecturas */
-   o.k=(o.k||0)+1;const r=o.vacio>3&&o.k%3?await faceapi.detectAllFaces(src,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.45})).withFaceLandmarks(true).withFaceDescriptors():await detCaras(src);o.vacio=r.length?0:(o.vacio||0)+1;
+ /* rendimiento: cada lectura se hace sobre una copia reducida (480 px); primero solo se busca si hay una cara (rápido)
+    y únicamente cuando la hay se calcula la «huella» del rostro (lo pesado). Sin nadie delante se revisa 2 veces por segundo. */
+ const FO=BA.wk?null:[new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.45}),new faceapi.TinyFaceDetectorOptions({inputSize:224,scoreThreshold:.4})];
+ /* compara una huella con las registradas y marca si corresponde */
+ const compara=dd=>{const d=vNorm(dd),per={};caras.forEach(cc=>{const s=vSim(d,cc.v);if(!per[cc.k]||s>per[cc.k].s)per[cc.k]={s,cc}});
+   const R2=Object.values(per).sort((a,b)=>b.s-a.s),best=R2[0]&&R2[0].cc,bs=R2[0]?R2[0].s:0,seg=R2[1]?R2[1].s:0;
+   let ok=best&&bs>=umbral;if(!ok&&best&&bs>=umbral-7&&bs-seg>=10){ok=o.cand===best.k&&Date.now()-o.candT<4000;o.cand=best.k;o.candT=Date.now()}else if(ok)o.cand='';
+   if(ok){const m=bioMarca(best.p,'Rostro');if(m){bioAviso(m);eqUso(c.id,c.n,'Cámara',c.con,'Rostro',!m.rep);if(m.rep)o.next=Date.now()+1500}}else bmMsg('ba_st','Rostro no reconocido en «'+c.n+'» ('+bs+' %). Acércate y mira de frente.',false)};
+ o.t=WT.set(async()=>{if(!document.hidden)baHold();if(o.busy)return;const ahora=Date.now();if(o.next&&ahora<o.next)return;o.busy=true;
+  try{const vis=o.box&&o.box.offsetParent!==null&&!document.hidden;let fr=null,fw=0,fh=0;
+   if(vis){if(v.paused)try{v.play()}catch(e){}if(v.readyState>=2){fr=v;fw=v.videoWidth;fh=v.videoHeight}}
+   if(!fr&&o.ic){try{const bm=await o.ic.grabFrame();fr=bm;fw=bm.width;fh=bm.height}catch(e){}}
+   if(!fr&&v.readyState>=2){fr=v;fw=v.videoWidth;fh=v.videoHeight}
+   if(!fr||!fw){o.busy=false;return}
+   if(BA.wk){/* la página solo copia el cuadro (rápido) y lo envía al hilo aparte */
+    let bm=fr;if(!(fr instanceof ImageBitmap)){const k=Math.min(1,480/fw);bm=await createImageBitmap(fr,{resizeWidth:Math.round(fw*k),resizeHeight:Math.round(fh*k)})}
+    const r=await faCall({bm,resp:(o.vacio||0)%3===0},[bm]);if(BA.stop!==o.tok){o.busy=false;return}
+    if(r.err||!r.f||!r.f.length){o.vacio=(o.vacio||0)+1;o.cand='';o.next=Date.now()+(o.vacio>2?500:200)}else{o.vacio=0;o.next=0;compara(r.f[0].d)}
+    o.busy=false;return}
+   const k=Math.min(1,480/fw),W=Math.round(fw*k),H=Math.round(fh*k);if(o.cv.width!==W){o.cv.width=W;o.cv.height=H}o.cv.getContext('2d').drawImage(fr,0,0,W,H);if(fr.close)fr.close();
+   /* 1) ¿hay una cara? (con respaldo para lentes o poca luz cada 3 lecturas vacías; el detector pesado queda solo para el registro) */
+   o.k=(o.k||0)+1;let op=null,cajas=await faceapi.detectAllFaces(o.cv,FO[0]);if(cajas.length)op=FO[0];
+   if(!op&&(o.vacio||0)%3===0){cajas=await faceapi.detectAllFaces(o.cv,FO[1]);if(cajas.length)op=FO[1]}
+   const grandes=cajas.filter(x=>x.box.width>=W*.1);
+   if(!op||!grandes.length){o.vacio=(o.vacio||0)+1;o.cand='';o.next=Date.now()+(o.vacio>2?500:200);o.busy=false;return}
+   o.vacio=0;o.next=0;
+   /* 2) solo con cara: rasgos y huella del rostro más grande */
+   const r=await faceapi.detectAllFaces(o.cv,op).withFaceLandmarks(true).withFaceDescriptors();
    const big=r.filter(x=>x.detection.box.width>=W*.1).sort((a,b)=>b.detection.box.width-a.detection.box.width)[0];
-   if(big){const d=vNorm(Array.from(big.descriptor)),per={};caras.forEach(cc=>{const s=vSim(d,cc.v);if(!per[cc.k]||s>per[cc.k].s)per[cc.k]={s,cc}});
-    const R2=Object.values(per).sort((a,b)=>b.s-a.s),best=R2[0]&&R2[0].cc,bs=R2[0]?R2[0].s:0,seg=R2[1]?R2[1].s:0;
-    /* con lentes la similitud baja unos puntos: se acepta hasta 7 puntos bajo el umbral si es claramente esa persona (10 puntos sobre la siguiente) en 2 cuadros seguidos */
-    let ok=best&&bs>=umbral;if(!ok&&best&&bs>=umbral-7&&bs-seg>=10){ok=o.cand===best.k&&Date.now()-o.candT<4000;o.cand=best.k;o.candT=Date.now()}else if(ok)o.cand='';
-    if(ok){const m=bioMarca(best.p,'Rostro');if(m){bioAviso(m);eqUso(c.id,c.n,'Cámara',c.con,'Rostro',!m.rep)}}else bmMsg('ba_st','Rostro no reconocido en «'+c.n+'» ('+bs+' %). Acércate y mira de frente.',false)}else o.cand=''}catch(e){}o.busy=false},250);
+   /* con lentes la similitud baja unos puntos: se acepta hasta 7 puntos bajo el umbral si es claramente esa persona (10 puntos sobre la siguiente) en 2 cuadros seguidos */
+   if(big)compara(Array.from(big.descriptor));else o.cand=''}catch(e){}o.busy=false},150);
  return true}
-window.ndmBioAsToggle=async function(auto){if(bioAsOn()){bioAsStop();baFlag(false);bmMsg('ba_st','Marcación detenida.');return}
+window.ndmBioAsToggle=async function(auto){if(bioAsOn()||BA.starting){bioAsStop();baFlag(false);baOff(true);bmMsg('ba_st','Marcación detenida. La cámara quedó apagada.');return}
+ if(!auto)baOff(false);BA.starting=1;const tok=BA.stop;
  const b=bioD(),F=bioF(),gente=bioGente(),porK={};gente.forEach(p=>porK[p.t+'|'+p.n]=p);BA.cams={};
  const caras=Object.entries(F).filter(([k,x])=>x&&x.d&&porK[k]).flatMap(([k,x])=>[x.d,...(Array.isArray(x.ds)?x.ds:[])].map(s=>({p:porK[k],k,v:vUnpack(s)}))),huellas=Object.entries(F).filter(([k,x])=>x&&x.ht&&porK[k]).flatMap(([k,x])=>Object.values(x.ht).map(t=>({p:porK[k],t})));
  {const bt=$('ba_btn');if(bt)bt.textContent='Detener marcación'}let n=0;
  if(b.met.facial&&caras.length){if(!EQ.cams.length)await eqCams();
-  if(EQ.cams.length){bmMsg('ba_st','Preparando el reconocimiento facial…');try{await faLoad()}catch(e){bmMsg('ba_st',e.message,false)}
-   if(window.faceapi){for(const c of EQ.cams.filter(c=>!/^Virtual/.test(c.con)||EQ.cams.length===1)){if(await baCam(c,caras,b.fa.umbral))n++}
+  if(EQ.cams.length){bmMsg('ba_st','Preparando el reconocimiento facial…');BA.wk=false;try{await faWorker();BA.wk=true}catch(e){BA.wk=false}
+   if(!BA.wk)try{await faLoad()}catch(e){bmMsg('ba_st',e.message,false)}
+   if(BA.stop!==tok)return;
+   if(BA.wk||window.faceapi){for(const c of EQ.cams.filter(c=>!/^Virtual/.test(c.con)||EQ.cams.length===1)){if(BA.stop!==tok)return;if(await baCam(c,caras,b.fa.umbral,tok))n++}
     if(n)await eqCams()}}}
+ if(BA.stop!==tok)return;BA.starting=0;
  if(b.met.huella&&huellas.length&&EQ.usb!==false){BA.hOn=true;n++;bioHLoop(huellas,BA.stop)}
  if(n)baFlag(true);if(n)bmMsg('ba_st','Marcación activa'+(Object.keys(BA.cams).length?' en '+Object.keys(BA.cams).length+' cámara'+(Object.keys(BA.cams).length>1?'s':''):'')+(BA.hOn?(Object.keys(BA.cams).length?' y':'')+' en el lector de huella':'')+'.',true);
  else{const bt=$('ba_btn');if(bt)bt.textContent='Iniciar marcación';bmMsg('ba_st',caras.length||huellas.length?(auto?'No se pudo iniciar sola: presiona «Iniciar marcación».':'No hay un lector conectado (o falta el permiso de la cámara).'):'Aún no hay rostros ni huellas registrados: regístralos en «Configuración biométrica».',false)}
@@ -5440,6 +5497,8 @@ html body aside#side #sbft *{transition:none!important;animation:none!important}
 #ba_hold .bah_e{font-size:11.5px;font-weight:600;margin-top:2px}
 #ba_hold .bah_e.ok{color:#1e8449}#ba_hold .bah_e.tar{color:#b7791f}#ba_hold .bah_e.sal{color:#2563eb}#ba_hold .bah_e.rep{color:#777}
 #ba_hold .bah_nada{font-size:12px;color:#888}
+
+#ba_hold .bah_v{display:none!important}
 </style>
 <script>
 (function(){
