@@ -15,6 +15,9 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests; object-src 'none'; base-uri 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>/* siempre por HTTPS (salvo en la propia computadora) */if(location.protocol==='http:'&&!/^(localhost|127\.|\[::1\])/.test(location.hostname))location.replace('https:'+location.href.slice(5));</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SISTEMA DIGITAL ADMINISTRATIVO DE INSTITUCIONES EDUCATIVAS · New Digital Marketing.edu</title>
 <meta name="claude:search" content="Intranet escolar multiinstitución: un portal muestra las instituciones educativas agrupadas en privadas y estatales, cada una con su logo. Al elegir una se abre su inicio de sesión, y dentro el panel se organiza por módulos, empezando por Marketing (CRM, campañas, redes, ROI).">
@@ -1892,7 +1895,7 @@ DBS.forEach((d,i)=>{const sd=seedDe(i);DKEYS.forEach(k=>{if(!Array.isArray(d[k])
 ['colaboradores','pagos','platEj','tareas','horarios'].forEach(k=>{if(!DK.includes(k))DK.push(k)});DBS.forEach(d=>{if(d.platEj==null)d.platEj=0});
 if(!DK.includes('docentes'))DK.push('docentes');
 DBS.forEach(d=>{if(!Array.isArray(d.banners))d.banners=[]});if(!DK.includes('banners'))DK.push('banners');
-DKEYS.forEach(k=>{if(!DK.includes(k))DK.push(k)});if(!DK.includes('bio'))DK.push('bio');if(!DK.includes('bioF'))DK.push('bioF');if(!DK.includes('bioAs'))DK.push('bioAs');if(!DK.includes('equipos'))DK.push('equipos');if(!DK.includes('plan'))DK.push('plan');if(!DK.includes('planEj'))DK.push('planEj');
+DKEYS.forEach(k=>{if(!DK.includes(k))DK.push(k)});if(!DK.includes('bio'))DK.push('bio');if(!DK.includes('bioF'))DK.push('bioF');if(!DK.includes('bioAs'))DK.push('bioAs');if(!DK.includes('equipos'))DK.push('equipos');if(!DK.includes('cplan'))DK.push('cplan');if(!DK.includes('planEj'))DK.push('planEj');
 Object.assign(S,DBS[S.inst||0]);
 /* si una institución guardó los ejemplos de la versión anterior sin cambiarlos, recibe sus propios ejemplos */
 const norm=(k,a)=>JSON.stringify((a||[]).map(x=>{const o=Object.assign({},x);if(k==='notas')delete o.b;if(k==='alumnos')delete o.em;return o}));
@@ -2973,7 +2976,12 @@ const plSafe=s=>String(s).replace(/[^a-z0-9]/gi,'_');
 const plTam=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 const plIco=m=>m.t==='link'?(/youtu\.?be|vimeo/i.test(m.url)?'🎬':/drive\.google|docs\.google|onedrive|sharepoint|dropbox/i.test(m.url)?'☁️':'🔗'):/pdf/i.test(m.mime||m.n)?'📕':/word|\.docx?$/i.test(m.mime||m.n)?'📘':/sheet|excel|\.xlsx?$/i.test(m.mime||m.n)?'📗':/presentation|powerpoint|\.pptx?$/i.test(m.mime||m.n)?'📙':/image/i.test(m.mime||'')?'🖼️':/video/i.test(m.mime||'')?'🎞️':/audio/i.test(m.mime||'')?'🎧':'📄';
 /* las unidades se guardan en «us» y el link del material en «url»: el autoguardado y la sincronización descartan las claves «u» */
-const planS=()=>{if(!S.plan||typeof S.plan!=='object'||Array.isArray(S.plan))S.plan={};const P=S.plan;if(P.__v!==3){planRepara(P);P.__v=3}return P};
+/* el plan de los cursos va en «cplan»; «plan» es el Plan anual de Marketing (no se toca) */
+function cplanMigra(){const P=S.plan;if(P&&typeof P==='object'&&!Array.isArray(P)){if(!S.cplan||typeof S.cplan!=='object'||Array.isArray(S.cplan))S.cplan={};Object.keys(P).forEach(k=>{if(!(k in S.cplan))S.cplan[k]=P[k]});
+  const yr=S.anio||new Date().getFullYear(),Y=S.planY&&(S.planY[yr]||S.planY[Object.keys(S.planY).sort().pop()]),D=(DBS[S.inst||0]||{}).plan;
+  S.plan=Array.isArray(Y)&&Y.length?Y.map(x=>x.slice()):Array.isArray(D)?D.map(x=>x.slice()):[];try{DIRTY=Date.now()+8000;saveNow(true)}catch(e){}}}
+const planS=()=>{cplanMigra();if(!S.cplan||typeof S.cplan!=='object'||Array.isArray(S.cplan))S.cplan={};const P=S.cplan;if(P.__v!==3){planRepara(P);P.__v=3}return P};
+window.ndmCplanMigra=()=>cplanMigra();
 function planRepara(P){const mat=M=>(M||[]).forEach(m=>{if(m&&m.u&&!m.url){m.url=m.u;delete m.u}});
  Object.keys(P).forEach(k=>{const v=P[k];if(k==='__v')return;
   if(Array.isArray(v)){v.forEach(b=>{if(b&&Array.isArray(b.u)&&!b.us){b.us=b.u;delete b.u}(b&&b.us||[]).forEach(un=>(un.c||[]).forEach(cl=>mat(cl.m)))});
@@ -3698,7 +3706,7 @@ const AQ={q:''};
 window.ndmAuQ=function(v){AQ.q=v;const t=$('au_tb');if(t)t.innerHTML=autoTabla()};
 const autoTabla=()=>{const adm=isAdm(S.user),q=sinTilde(AQ.q||''),A=ACC.filter(a=>inInst(a)&&a.ref).filter(a=>!q||sinTilde((a.nom||'')+' '+a.u+' '+(TIPO1[a.tipo]||'')).includes(q)).sort((x,y)=>(NUEVOS.has(y.u)-NUEVOS.has(x.u))||String(x.tipo).localeCompare(String(y.tipo))||String(x.nom).localeCompare(String(y.nom),'es'));
  if(!A.length)return '<p class="note">Aún no hay usuarios creados automáticamente. Se crean al agregar un alumno, un padre de familia (con su DNI) o un docente.</p>';
- return `<table><tr><th>Nombre</th><th>Tipo</th><th>Usuario</th><th>Contraseña</th></tr>${A.map(a=>`<tr><td>${esc(a.nom||'—')}${NUEVOS.has(a.u)?' <span class="tag ok">Nuevo</span>':''}</td><td>${TIPO1[a.tipo]||'—'}</td><td><b>${esc(a.u)}</b></td><td>${adm?esc(a.p)+' <span class="note" style="margin:0">(DNI)</span>':'••••••'}</td></tr>`).join('')}</table>`};
+ return `<table><tr><th>Nombre</th><th>Tipo</th><th>Usuario</th><th>Contraseña</th></tr>${A.map(a=>`<tr><td>${esc(a.nom||'—')}${NUEVOS.has(a.u)?' <span class="tag ok">Nuevo</span>':''}</td><td>${TIPO1[a.tipo]||'—'}</td><td><b>${esc(a.u)}</b></td><td>${adm&&!(window.ndmEsHash&&ndmEsHash(a.p))?esc(a.p)+' <span class="note" style="margin:0">(DNI)</span>':'•••••• <span class="note" style="margin:0">(protegida)</span>'}</td></tr>`).join('')}</table>`};
 const autoCard=()=>`<div class="card scroll" style="margin-top:12px"><h3>Usuarios creados automáticamente</h3><p class="note" style="margin-top:0">Usuario: iniciales de nombres y apellidos (Juan Andres Deza Melendez → JADM). Contraseña: su DNI. Entrega estos datos a cada persona; ingresan eligiendo la institución en el portal.</p><input type="search" placeholder="Buscar por nombre, usuario o tipo" value="${qa(AQ.q)}" oninput="ndmAuQ(this.value)" style="max-width:360px;margin-bottom:10px"><div id="au_tb">${autoTabla()}</div></div>`;
 
 /* ================= CONFIGURACIÓN › Módulos habilitados por usuario (por módulo y submódulo, separado por tipo de usuario) ================= */
@@ -3815,7 +3823,7 @@ const SIN_KPI={niveles:'*',alumnos:[''],padres:[''],virtual:[''],docentes:['grad
 function sinKpi(k,s){const r=SIN_KPI[k];if(!r||(r!=='*'&&!r.includes(s)))return;const v=$('view');if(!v)return;
  v.querySelectorAll('.card.kpi').forEach(c=>{const g=c.parentElement;if(g&&g!==v&&[...g.children].every(x=>x.classList.contains('kpi')))g.remove();else c.remove()});
  const f=v.firstElementChild;if(f&&f.classList.contains('card'))f.style.marginTop='0'}
-function view(k){try{propios()}catch(e){}try{datosPrueba()}catch(e){console.error(e)}try{if(syncHorCursos())try{saveNow()}catch(e){}}catch(e){}try{propios()}catch(e){}try{hermanoEj()}catch(e){}try{if(CE()&&!esDoc())planEjemplo()}catch(e){}if(k==='docentes')try{syncDocAcc()}catch(e){}if(k==='colaboradores')try{syncColAcc()}catch(e){}if(k==='finanzas')try{platEj()}catch(e){}let s=SUB[k]||'';if(!VIEWS[k][s])s=SUB[k]='';
+function view(k){try{propios()}catch(e){}try{datosPrueba()}catch(e){console.error(e)}try{if(syncHorCursos())try{saveNow()}catch(e){}}catch(e){}try{propios()}catch(e){}try{hermanoEj()}catch(e){}try{cplanMigra()}catch(e){}try{if(CE()&&!esDoc())planEjemplo()}catch(e){}if(k==='docentes')try{syncDocAcc()}catch(e){}if(k==='colaboradores')try{syncColAcc()}catch(e){}if(k==='finanzas')try{platEj()}catch(e){}let s=SUB[k]||'';if(!VIEWS[k][s])s=SUB[k]='';
  if(SUBS[k]&&!ndmSubOk(k,s)){const ok=subsOk(k);if(!ok.length){$('view').innerHTML=card(esc(K[k]),'<p class="note">Tu usuario no tiene submódulos habilitados en este módulo.</p>','margin-top:0');return}s=SUB[k]=ok[0][0]}if(!(k==='asistencia'&&s==='qr'))qrStop();if(!(k==='asistencia'&&s==='biom'))try{bioAsStop()}catch(e){}
  $('view').innerHTML=VIEWS[k][s]();sinKpi(k,s);if(SUBS[k]){const e=SUBS[k].find(x=>x[0]===s)||['',''],pe=e[2]!=null?SUBS[k].find(x=>x[0]===e[2]):null;title(k,e[1],pe?pe[1]:'')}
  document.querySelectorAll('#side nav button[data-k]').forEach(b=>{const d=b.dataset.k;if(d===k||d.indexOf(k+':')===0)b.classList.toggle('on',d===(s?k+':'+s:k))})}
@@ -3932,7 +3940,7 @@ V.atl=function(){const own=S.inst||0,ce=CE(),O=S.atlO=Array.isArray(S.atlO)?S.at
 (function(){
 const MN=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Setiembre','Octubre','Noviembre','Diciembre'];
 const blank=y=>MN.map(m=>[m,'Sin definir','Pulsa ✏️ para definir el enfoque y las acciones de '+m.toLowerCase()+' de '+y+'.',0,y]);
-window.ensurePlan=function(){const yr=S.anio||new Date().getFullYear();S.planY=S.planY||{};if(!Array.isArray(S.plan)||!S.plan.length)S.plan=blank(yr);const tag=S.plan[0][4];
+window.ensurePlan=function(){try{window.ndmCplanMigra&&ndmCplanMigra()}catch(e){}const yr=S.anio||new Date().getFullYear();S.planY=S.planY||{};if(!Array.isArray(S.plan)||!S.plan.length)S.plan=blank(yr);const tag=S.plan[0][4];
  if(tag===undefined){S.plan.forEach(x=>x[4]=yr);S.planY[yr]=S.plan}
  else if(tag===yr)S.planY[yr]=S.plan;
  else{S.planY[tag]=S.plan;S.plan=S.planY[yr]||blank(yr);S.planY[yr]=S.plan}
@@ -4579,7 +4587,8 @@ function splash(i){const bg=SPLBG[i]||(TH[i]&&TH[i].a)||'#d92020',light=(TH[i]&&
 let pinTry=0,pinLock=0;
 window.ndmPin=function(){if($('pinbk'))return;const bk=document.createElement('div');bk.id='pinbk';bk.innerHTML='<div id="pinbx" role="dialog" aria-label="PIN de acceso"><h4>🔒 PIN de acceso</h4><p>Ingresa el PIN de 6 dígitos para ir al inicio de New Digital Marketing.Edu</p><input id="pinin" type="password" inputmode="numeric" autocomplete="off" maxlength="6"><div class="pe" id="pine"></div><div class="pr"><button type="button" id="pinx">Cancelar</button><button type="button" class="p" id="pinok">Entrar</button></div></div>';document.body.appendChild(bk);
  const inp=$('pinin'),er=$('pine'),close=()=>bk.remove(),go=()=>{if(Date.now()<pinLock){er.textContent='Demasiados intentos. Espera '+Math.ceil((pinLock-Date.now())/1000)+' s.';return}const v=inp.value.trim();if(!/^\d{6}$/.test(v)){er.textContent='El PIN tiene 6 dígitos.';return}
-  if(v==='050300'){pinTry=0;close();backDemo()}else{pinTry++;inp.value='';er.textContent='PIN incorrecto.';const bx=$('pinbx');bx.classList.remove('sh');void bx.offsetWidth;bx.classList.add('sh');if(pinTry>=5){pinTry=0;pinLock=Date.now()+30000;er.textContent='Demasiados intentos. Espera 30 s.'}}};
+  crypto.subtle.digest('SHA-256',new TextEncoder().encode('ndm-pin|'+v)).then(b=>{const hx=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  if(hx==='da3771cdecde305aa05ff2c9e5b639bb499005798a6ab02472e11cdff52c31f1'){pinTry=0;close();backDemo()}else{pinTry++;inp.value='';er.textContent='PIN incorrecto.';const bx=$('pinbx');bx.classList.remove('sh');void bx.offsetWidth;bx.classList.add('sh');if(pinTry>=5){pinTry=0;pinLock=Date.now()+30000;er.textContent='Demasiados intentos. Espera 30 s.'}}})};
  inp.addEventListener('input',()=>{inp.value=inp.value.replace(/\D/g,'');er.textContent=''});inp.addEventListener('keydown',e=>{if(e.key==='Enter')go();if(e.key==='Escape')close()});$('pinok').onclick=go;$('pinx').onclick=close;bk.addEventListener('mousedown',e=>{if(e.target===bk)close()});setTimeout(()=>inp.focus(),30)};
 
 /* ---------- sincronización compartida (si la plataforma la ofrece) ---------- */
@@ -5006,9 +5015,44 @@ function pinta(i,r){const b=document.body;if(!b)return;[$('slogo'),$('llogo')].f
  delete b.dataset.lg;b.style.removeProperty('--lgink');if(!r||!r.trans)return;b.style.setProperty('--lgink',r.ink||'#111');b.dataset.lg=r.white?'w':'t'}
 let turno=0;
 async function aplica(i){const my=++turno;if(especial(i)||!LG[i]){pinta(i,null);return}const r=infoSync(LG[i]);pinta(i,r);const r2=await info(LG[i]);if(my===turno&&JSON.stringify(r2)!==JSON.stringify(r))pinta(i,r2)}
+/* del logo se toma solo el escudo (la primera figura, sin el texto) y se cuadra en 64×64; si es blanco, va sobre el color de la institución */
+function escudo(im){const W0=im.naturalWidth||64,H0=im.naturalHeight||64,k=Math.min(1,256/Math.max(W0,H0)),W=Math.max(1,Math.round(W0*k)),H=Math.max(1,Math.round(H0*k));
+ const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,W,H);const d=x.getImageData(0,0,W,H).data;
+ const px=i=>[d[i*4],d[i*4+1],d[i*4+2],d[i*4+3]],cs=[0,W-1,(H-1)*W,H*W-1].map(px),liso=cs.every(q=>q[3]>200&&Math.min(q[0],q[1],q[2])>215);
+ const lleno=i=>{const a=d[i*4+3];if(a<40)return false;return !(liso&&Math.min(d[i*4],d[i*4+1],d[i*4+2])>215)};
+ const col=Array(W).fill(0),row=Array(H).fill(0);for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++)if(lleno(y*W+xx)){col[xx]++;row[y]++}
+ const tramo=(P,min)=>{let s=-1,e=-1,gap=0;for(let i=0;i<P.length;i++){if(P[i]>0){if(s<0)s=i;e=i;gap=0}else if(s>=0){gap++;if(gap>=min)break}}return s<0?null:[s,e]};
+ let x0=0,x1=W-1,y0=0,y1=H-1;const tc=tramo(col,Math.max(2,W*.02)),tr=tramo(row,Math.max(2,H*.02));
+ const totC=col.reduce((a,b)=>a+b,0),totR=row.reduce((a,b)=>a+b,0);
+ if(W>H*1.3&&tc&&tc[1]-tc[0]<W*.8){x0=tc[0];x1=tc[1]}else if(H>W*1.1&&tr&&tr[1]-tr[0]<H*.8){y0=tr[0];y1=tr[1]}else if(tc&&tr){x0=tc[0];y0=tr[0]}
+ let ys=H,ye=-1,xs=W,xe=-1;for(let y=y0;y<=y1;y++)for(let xx=x0;xx<=x1;xx++)if(lleno(y*W+xx)){if(y<ys)ys=y;if(y>ye)ye=y;if(xx<xs)xs=xx;if(xx>xe)xe=xx}
+ if(xe<0){xs=0;ys=0;xe=W-1;ye=H-1}
+ let n=0,L=0;for(let y=ys;y<=ye;y++)for(let xx=xs;xx<=xe;xx++){const i=y*W+xx;if(lleno(i)){n++;L+=(.2126*d[i*4]+.7152*d[i*4+1]+.0722*d[i*4+2])/255}}
+ const blanco=n&&L/n>.82,o=document.createElement('canvas');o.width=o.height=64;const g=o.getContext('2d');
+ if(blanco){g.fillStyle=getComputedStyle(document.body).getPropertyValue('--red').trim()||'#d21213';const r=14;g.beginPath();g.moveTo(r,0);g.arcTo(64,0,64,64,r);g.arcTo(64,64,0,64,r);g.arcTo(0,64,0,0,r);g.arcTo(0,0,64,0,r);g.fill()}
+ const bw=xe-xs+1,bh=ye-ys+1,pad=blanco?8:2,s=Math.min((64-pad*2)/bw,(64-pad*2)/bh);g.imageSmoothingQuality='high';g.drawImage(c,xs,ys,bw,bh,(64-bw*s)/2,(64-bh*s)/2,bw*s,bh*s);return o.toDataURL('image/png')}
+/* institución sin escudo: sus iniciales sobre el color de la institución */
+function monograma(nom){const w=String(nom).replace(/^(colegio|i\.?\s?e\.?|instituci[oó]n educativa|universidad|instituto)\s+/i,'').split(/\s+/).filter(x=>x.length>2&&!/^(del?|la|las|los|y)$/i.test(x));
+ let ini=(/^universidad/i.test(nom)?'U':'')+w.slice(0,/^universidad/i.test(nom)?2:2).map(x=>x[0]).join('');if(ini.length===1&&w.length===1&&!/^universidad/i.test(nom))ini=sinTilde(w[0]).slice(0,2);ini=(ini||String(nom)[0]||'?').toUpperCase().slice(0,3);
+ const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=14;g.fillStyle=getComputedStyle(document.body).getPropertyValue('--red').trim()||'#d21213';
+ g.beginPath();g.moveTo(r,0);g.arcTo(64,0,64,64,r);g.arcTo(64,64,0,64,r);g.arcTo(0,64,0,0,r);g.arcTo(0,0,64,0,r);g.fill();
+ g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='800 '+(ini.length>2?24:30)+'px system-ui,Segoe UI,Arial';g.fillText(ini,32,34);return c.toDataURL('image/png')}
+/* pestaña del navegador: escudo de la institución como ícono y su nombre como título */
+const TIT0=document.title,ICO0=(document.querySelector('link[rel~="icon"]')||{}).href||'';
+let tabK='';
+function pestana(i){const enPortal=(()=>{const p=$('portal');return p&&p.style.display!=='none'&&getComputedStyle(p).display!=='none'&&!S.user})();
+ const nom=enPortal?'':String((INST||[])[i]||'');document.title=nom||TIT0;
+ const box=$(S.user?'slogo':'llogo'),vis=e=>e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden',img=box?[...box.querySelectorAll('img')].find(vis):null,svg=img||!box?null:[...box.querySelectorAll('svg')].find(vis);
+ const src=img?img.currentSrc||img.src:svg?'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg)):(nom?monograma(nom):'');
+ const k=nom+'|'+(src.length+':'+src.slice(-40));if(k===tabK)return;tabK=k;
+ let ln=document.querySelector('link[rel~="icon"]');if(!ln){ln=document.createElement('link');ln.rel='icon';document.head.appendChild(ln)}
+ if(!src||enPortal){if(ICO0)ln.href=ICO0;return}
+ const im=new Image();im.onload=()=>{try{ln.type='image/png';ln.href=escudo(im)}catch(e){ln.href=src}};im.onerror=()=>{if(ICO0)ln.href=ICO0};im.src=src}
+window.ndmPestana=()=>{try{pestana(S.user?(S.inst||0):(($('sch')||{}).selectedIndex||0))}catch(e){}};
+setInterval(window.ndmPestana,1500);
 window.ndmLogoFondo=()=>aplica(S.user?(S.inst||0):(($('sch')||{}).selectedIndex||0));
 const oat=window.applyTheme||applyTheme;
-applyTheme=window.applyTheme=function(i){const x=oat.apply(this,arguments);try{aplica(i)}catch(e){}return x};
+applyTheme=window.applyTheme=function(i){const x=oat.apply(this,arguments);try{aplica(i)}catch(e){}setTimeout(window.ndmPestana,60);return x};
 /* la pantalla de salida (color + logo): un logo con letras blancas va directo sobre el color, sin tarjeta blanca */
 new MutationObserver(ms=>{ms.forEach(m=>m.addedNodes.forEach(nd=>{if(nd.id!=='splash')return;const im=nd.querySelector('.sc img');if(!im)return;const r=infoSync(im.getAttribute('src')||'');
  if(r&&r.trans){const sc=nd.querySelector('.sc');if(sc){sc.classList.remove('card');sc.style.setProperty('background','transparent','important');sc.style.setProperty('box-shadow','none','important')}}}))}).observe(document.documentElement,{childList:true,subtree:true});
@@ -5017,6 +5061,88 @@ setInterval(()=>{try{const i=S.user?(S.inst||0):(($('sch')||{}).selectedIndex||0
 try{window.ndmLogoFondo()}catch(e){}
 })();
 </script>
+
+
+<!-- ======== Seguridad: contraseñas protegidas, bloqueo por intentos, cierre por inactividad y cambio de contraseña ======== -->
+<script>
+(function(){
+const enc=new TextEncoder(),b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const cuenta=u=>ACC.find(x=>x.u===u&&inInst(x))||null;
+const ITER=60000,esHash=p=>/^pbk\$\d+\$/.test(String(p||''));
+/* PBKDF2-SHA256 con sal propia por cuenta: en la base de datos ya no queda la contraseña, solo su huella */
+async function huella(pw,salt,it){const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:it},k,256);return b64(bits)}
+async function hashPw(pw){const s=crypto.getRandomValues(new Uint8Array(16));return 'pbk$'+ITER+'$'+b64(s)+'$'+await huella(pw,s,ITER)}
+async function verPw(guardada,pw){if(!esHash(guardada))return guardada===pw;const [,it,s,h]=guardada.split('$');const x=await huella(pw,ub64(s),+it);
+ let d=0;for(let i=0;i<Math.max(x.length,h.length);i++)d|=(x.charCodeAt(i)||0)^(h.charCodeAt(i)||0);return d===0&&x.length===h.length}
+window.ndmEsHash=esHash;window.ndmHashPw=hashPw;
+/* ---------- bloqueo tras 5 intentos fallidos (5 minutos) ---------- */
+const LK='ndm:lk',lk=()=>{try{return JSON.parse(localStorage.getItem(LK)||'{}')}catch(e){return{}}},lkSet=o=>{try{localStorage.setItem(LK,JSON.stringify(o))}catch(e){}};
+const lkKey=u=>String(SL[($('sch')||{}).selectedIndex||0]||'')+'|'+String(u||'').toLowerCase();
+const msg=(t,ok)=>{const e=$('lerr');if(e)e.innerHTML=`<span class="tag" style="background:${ok?'#1e8449':'#d92020'};color:#fff">${t}</span>`};
+const cuentaLogin=u=>ACC.find(x=>x.u.toLowerCase()===String(u).toLowerCase()&&instOf(x)===SL[($('sch')||{}).selectedIndex||0]);
+let ocupado=false;
+const prev=window.enter;
+window.enter=enter=async function(){if(ocupado)return;const uI=$('u'),pI=$('p'),u=(uI.value||'').trim(),pw=pI.value,K=lkKey(u),L=lk(),r=L[K]||{n:0,t:0};
+ if(r.t>Date.now()){msg('Demasiados intentos. Espera '+Math.ceil((r.t-Date.now())/60000)+' min para volver a intentar.');return}
+ const a=cuentaLogin(u);
+ if(a&&esHash(a.p)){ocupado=true;let ok=false;try{ok=await verPw(a.p,pw)}catch(e){}ocupado=false;
+  if(ok){pI.value=a.p;try{prev.apply(this,arguments)}finally{pI.value=''}}
+  else{fallo();return}}
+ else{prev.apply(this,arguments);if(!S.user){if(a)fallo();return}
+  if(a&&a.p===pw&&S.user===a.u)hashPw(pw).then(h=>{if(a.p===pw){a.p=h;try{saveAcc()}catch(e){}}}).catch(()=>{})}
+ if(S.user){delete L[K];lkSet(L);pI.value='';try{tras(a||cuenta(S.user),pw)}catch(e){}}
+ function fallo(){r.n++;if(r.n>=5){r.t=Date.now()+5*60000;r.n=0;msg('Demasiados intentos fallidos. Esta cuenta queda bloqueada 5 minutos en este equipo.')}else msg('Usuario o contraseña incorrectos. Te quedan '+(5-r.n)+' intento'+(5-r.n===1?'':'s')+'.');L[K]=r;lkSet(L)}};
+/* ---------- después de entrar: contraseña débil → cambio obligatorio; Admin protege todas las cuentas de su institución ---------- */
+const debil=(a,pw)=>!pw||pw.length<8||pw.toLowerCase()===String(a.u).toLowerCase()||/^(admin|prueba|123456|password|clave)/i.test(pw);
+function tras(a,pw){if(!a)return;const dni=(String(a.ref||'').split(':')[1])||'';
+ if(isAdm(a.u)||a.tipo==='adm'){if(debil(a,pw))setTimeout(()=>ndmClave(true),600);setTimeout(barrido,4000)}
+ else if(a.tmp)setTimeout(()=>ndmClave(true),900);
+ else if(pw===dni||debil(a,pw))setTimeout(()=>ndmClave(false),900)}
+async function barrido(){const L2=ACC.filter(x=>inInst(x)&&x.p&&!esHash(x.p));let n=0;for(const x of L2){if(!S.user)return;try{const p0=x.p,h=await hashPw(p0);if(x.p===p0){x.p=h;n++}}catch(e){}await new Promise(r=>setTimeout(r,30))}
+ if(n)try{saveAcc();DIRTY=Date.now()+8000;saveNow(true)}catch(e){}}
+/* ---------- ventana para cambiar la contraseña ---------- */
+window.ndmClave=function(oblig){if($('ndm_pw'))return;const a=cuenta(S.user);if(!a)return;const m=document.createElement('div');m.id='ndm_pw';
+ m.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(15,18,30,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+ m.innerHTML=`<div class="ndm-pop" style="background:#fff;border-radius:18px;max-width:440px;width:100%;padding:22px;box-shadow:0 20px 60px #0005">
+  <h3 style="margin:0 0 6px">${oblig?'Crea una contraseña segura':'Te recomendamos cambiar tu contraseña'}</h3>
+  <p class="note" style="margin:0 0 12px">${oblig?'Tu contraseña actual es la inicial o es muy débil. Para proteger la información de la institución, crea una nueva.':'Tu contraseña es la inicial (tu DNI). Cámbiala por una que solo tú conozcas.'}</p>
+  <label>Contraseña actual</label><input id="pw_a" type="password" autocomplete="current-password">
+  <label>Nueva contraseña</label><input id="pw_n" type="password" autocomplete="new-password" oninput="ndmPwFuerza()">
+  <div id="pw_f" class="note" style="margin:4px 0 0">Mínimo 8 caracteres, con letras y números.</div>
+  <label>Repite la nueva contraseña</label><input id="pw_r" type="password" autocomplete="new-password">
+  <p id="pw_e" class="note" style="color:#c0392b;font-weight:600;min-height:18px;margin:8px 0"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end">${oblig?'':'<button class="btn g" onclick="ndmClaveX()">Ahora no</button>'}<button class="btn" onclick="ndmClaveOk(${oblig?1:0})">Guardar contraseña</button></div></div>`;
+ document.body.appendChild(m);setTimeout(()=>{const e=$('pw_a');if(e)e.focus()},50)};
+window.ndmClaveX=function(){const m=$('ndm_pw');if(m)m.remove()};
+const fuerza=p=>(p.length>=8)+(p.length>=12)+(/[a-z]/.test(p)&&/[A-Z]/.test(p))+/\d/.test(p)+/[^A-Za-z0-9]/.test(p);
+window.ndmPwFuerza=function(){const p=($('pw_n')||{}).value||'',f=fuerza(p),e=$('pw_f');if(!e)return;e.textContent=['Muy débil','Débil','Aceptable','Buena','Fuerte','Muy fuerte'][f]+' · mínimo 8 caracteres, con letras y números.';e.style.color=f>=3?'#1e8449':f>=2?'#b7791f':'#c0392b'};
+window.ndmClaveOk=async function(oblig){const a=cuenta(S.user),pa=$('pw_a').value,pn=$('pw_n').value,pr=$('pw_r').value,er=$('pw_e'),dni=(String(a&&a.ref||'').split(':')[1])||'';
+ if(!a)return;if(!(await verPw(a.p,pa))){er.textContent='La contraseña actual no es correcta.';return}
+ if(pn.length<8||!/[A-Za-z]/.test(pn)||!/\d/.test(pn)){er.textContent='Usa al menos 8 caracteres, con letras y números.';return}
+ if(pn!==pr){er.textContent='Las dos contraseñas nuevas no coinciden.';return}
+ if(pn===pa||pn===dni||pn.toLowerCase()===String(a.u).toLowerCase()){er.textContent='Elige una contraseña distinta a la actual, a tu usuario y a tu DNI.';return}
+ a.p=await hashPw(pn);a.pwT=Date.now();delete a.tmp;try{saveAcc();DIRTY=Date.now()+8000;saveNow(true)}catch(e){}try{logEv('c','Cambió su contraseña')}catch(e){}ndmClaveX();toast('Contraseña actualizada.')};
+/* opción «Cambiar contraseña» en el pie del menú */
+setInterval(()=>{const f=$('sbft');if(!f||!S.user||$('sb_pw'))return;const b=document.createElement('button');b.id='sb_pw';b.type='button';b.className='sbpw';b.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Cambiar contraseña';b.onclick=()=>ndmClave(false);f.appendChild(b)},1000);
+/* Admin: restablecer la contraseña de un usuario (ya nadie puede leerla, solo cambiarla) */
+setInterval(()=>{if(S.user&&isAdm(S.user)&&ACC.some(x=>inInst(x)&&x.p&&!esHash(x.p)))barrido()},60000);
+const vc=V.config;V.config=function(){vc.apply(this,arguments);if(!isAdm(S.user))return;const L2=ACC.filter(x=>inInst(x)&&x.u!==S.user);if(!L2.length)return;const d=document.createElement('div');d.className='card';d.style.marginTop='12px';
+ d.innerHTML=`<h3>Restablecer contraseña de un usuario</h3><p class="note">Por seguridad las contraseñas se guardan cifradas y nadie puede verlas. Si un usuario la olvidó, asígnale una nueva; al entrar se le pedirá cambiarla.</p><div class="grid k2"><div><label>Usuario</label><select id="rs_u">${L2.map(x=>`<option>${esc(x.u)}</option>`).join('')}</select></div><div><label>Nueva contraseña temporal</label><input id="rs_p" type="password" autocomplete="new-password"></div></div><button class="btn" onclick="ndmResetPw()">Restablecer</button>`;
+ const v=$('view');v.insertBefore(d,v.children[1]||null)};
+window.ndmResetPw=async function(){const u=$('rs_u').value,p=$('rs_p').value,a=ACC.find(x=>inInst(x)&&x.u===u);if(!a)return;if(p.length<6){alert('Usa al menos 6 caracteres.');return}
+ a.p=await hashPw(p);a.pwT=0;a.tmp=1;try{saveAcc();DIRTY=Date.now()+8000;saveNow(true);logEv('c','Restableció la contraseña de '+u)}catch(e){}$('rs_p').value='';toast('Contraseña de '+u+' restablecida. Se le pedirá cambiarla al entrar.')};
+/* ---------- cierre de sesión por inactividad (30 minutos) ---------- */
+let ult=Date.now();['click','keydown','mousemove','touchstart','scroll'].forEach(e=>addEventListener(e,()=>{ult=Date.now()},{passive:true,capture:true}));
+setInterval(()=>{if(!S.user)return;if($('ba_cams')&&Object.keys(document.querySelectorAll('#ba_cams video')).length)return;
+ if(Date.now()-ult>30*60000){try{sessionStorage.setItem('ndm:idle','1')}catch(e){}try{logout()}catch(e){location.reload()}}},30000);
+try{if(sessionStorage.getItem('ndm:idle')){sessionStorage.removeItem('ndm:idle');setTimeout(()=>msg('Tu sesión se cerró por 30 minutos de inactividad.',true),1500)}}catch(e){}
+})();
+</script>
+<style>
+#sbft button.sbpw{display:flex;align-items:center;gap:6px;margin:8px auto 0;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.14);color:inherit;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+#sbft button.sbpw:hover{background:rgba(255,255,255,.28)}
+</style>
 
 </body>
 </html>
