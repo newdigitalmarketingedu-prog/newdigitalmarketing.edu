@@ -2441,7 +2441,7 @@ function faWorker(){if(FWok)return FWok;
   if(!c.length&&resp){op=new T({inputSize:224,scoreThreshold:.4});c=await faceapi.detectAllFaces(cv,op)}
   c=c.filter(x=>x.box.width>=W*.1);if(!c.length)return {W,f:[]};
   const r=await faceapi.detectAllFaces(cv,op).withFaceLandmarks(true).withFaceDescriptors();
-  return {W,f:r.filter(x=>x.detection.box.width>=W*.1).sort((a,b)=>b.detection.box.width-a.detection.box.width).slice(0,1).map(x=>({w:x.detection.box.width,d:Array.from(x.descriptor)}))}}
+  return {W,f:r.filter(x=>x.detection.box.width>=W*.1).sort((a,b)=>b.detection.box.width-a.detection.box.width).slice(0,1).map(x=>({w:x.detection.box.width,x:x.detection.box.x+x.detection.box.width/2,y:x.detection.box.y+x.detection.box.height/2,d:Array.from(x.descriptor)}))}}
  /* cada cámara: el hilo aparte lee sus cuadros directamente y solo avisa a la página cuando ve una cara */
  const CAMS={};let calma=0;const pausa=ms=>new Promise(r=>setTimeout(r,ms));
  async function camLoop(id){const c=CAMS[id];await listo;
@@ -2462,7 +2462,7 @@ function faWorker(){if(FWok)return FWok;
  return FWok}
 /* mientras navegas (clic, tecla o rueda), el reconocimiento cede el paso un momento */
 let calmaT=0;const calmar=ms=>{if(!FW||!bioAsOn())return;const n=Date.now();if(n-calmaT<250)return;calmaT=n;FW.postMessage({cmd:'calma',ms})};
-['pointerdown','keydown','wheel'].forEach(ev=>addEventListener(ev,()=>calmar(450),{passive:true,capture:true}));
+['pointerdown','keydown','wheel','touchmove','scroll'].forEach(ev=>addEventListener(ev,()=>calmar(450),{passive:true,capture:true}));
 /* al cambiar de módulo también se le da prioridad a la página */
 setTimeout(()=>{['go','ndmSub'].forEach(n=>{const f=window[n];if(typeof f==='function'&&!f.__calma){const w=function(){calmar(450);return f.apply(this,arguments)};w.__calma=1;try{window[n]=w;if(n==='go')go=w}catch(e){}}})},0);
 function faCall(msg,tr){return new Promise(res=>{const id=++FWid;FWcb[id]=res;FW.postMessage({...msg,id},tr||[])})}
@@ -2593,7 +2593,10 @@ function bioMarca(p,metodo,cuando){const b=bioD(),now=cuando||new Date(),f=cuand
   if(ya){if(b.reg.salida&&mins(hm)-mins(ya.h)>=(b.reg.dup||5)&&!ya.hs){ya.hs=hm;r={p,hm,e:'Salida',metodo}}else r={p,hm,e:'Ya registrado ('+ya.e+')',metodo,rep:1}}
   else{A.unshift({f,t:p.t,n:p.n,g:p.g,h:hm,e,m:metodo});if(A.length>5000)A.length=5000;r={p,hm,e,metodo}}}
  if(!cuando){try{logEv('c','Asistencia biométrica: '+p.n)}catch(x){}bioSave()}return r}
-function bioAviso(r,err){if(!r&&!err)return;
+/* las lecturas se muestran una por una (cada 0,5 s), aunque dos personas marquen al mismo tiempo */
+function bioAviso(r,err){if(!r&&!err)return;(BA.cola||(BA.cola=[])).push([r,err]);avisoBomba()}
+function avisoBomba(){if(BA.colaT)return;const x=(BA.cola||[]).shift();if(!x)return;try{bioAvisoVer(x[0],x[1])}catch(e){}BA.colaT=setTimeout(()=>{BA.colaT=0;avisoBomba()},500)}
+function bioAvisoVer(r,err){if(!r&&!err)return;
  /* última lectura debajo de la cámara del recuadro flotante */
  try{if(r){const F=bioF()[r.p.t+'|'+r.p.n]||{},ya=/^Ya/.test(r.e),cls=ya?'rep':r.e==='Tardanza'?'tar':r.e==='Salida'?'sal':'ok';
   BA.ultH=`${F.ph?`<img src="${F.ph}" alt="">`:`<span class="bah_ini">${esc(String(r.p.n).trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase())}</span>`}<div class="bah_tx"><b>${esc(r.p.n)}</b><small>${esc(r.p.tipo||'')}${r.p.g?' · '+esc(r.p.g):''}</small><span class="bah_e ${cls}">${esc(ya?r.e.replace(/^Ya registrado/,'Ya marcó'):r.e)} · ${esc(r.hm)} · ${esc(r.metodo)}</span></div>`;
@@ -2726,8 +2729,12 @@ async function baCam(c,caras,umbral,tok){const g=$('ba_cams')||document.body;let
  const compara=dd=>{const d=vNorm(dd),per={};caras.forEach(cc=>{const s=vSim(d,cc.v);if(!per[cc.k]||s>per[cc.k].s)per[cc.k]={s,cc}});
    const R2=Object.values(per).sort((a,b)=>b.s-a.s),best=R2[0]&&R2[0].cc,bs=R2[0]?R2[0].s:0,seg=R2[1]?R2[1].s:0;
    let ok=best&&bs>=umbral;if(!ok&&best&&bs>=umbral-7&&bs-seg>=10){ok=o.cand===best.k&&Date.now()-o.candT<4000;o.cand=best.k;o.candT=Date.now()}else if(ok)o.cand='';
-   if(ok){const m=bioMarca(best.p,'Rostro');if(m){bioAviso(m);eqUso(c.id,c.n,'Cámara',c.con,'Rostro',!m.rep);if(m.rep){o.next=Date.now()+1500;if(o.mstp&&FW)FW.postMessage({cmd:'espera',cam:c.id,ms:400})}}}else bmMsg('ba_st','Rostro no reconocido en «'+c.n+'» ('+bs+' %). Acércate y mira de frente.',false)};
- o.onCara=f=>{if(BA.stop!==o.tok)return;compara(f[0].d)};
+   if(ok){const m=bioMarca(best.p,'Rostro');if(m){bioAviso(m);eqUso(c.id,c.n,'Cámara',c.con,'Rostro',!m.rep);if(m.rep)o.next=Date.now()+1500;return m.rep?'rep':'nuevo'}return 'ya'}
+   const tx='Rostro no reconocido en «'+c.n+'» ('+bs+' %). Acércate y mira de frente.';if(o.ultMsg!==tx||Date.now()-(o.ultMsgT||0)>2000){o.ultMsg=tx;o.ultMsgT=Date.now();bmMsg('ba_st',tx,false)}return 'desc'};
+ o.onCara=f=>{if(BA.stop!==o.tok)return;const a=f[0],n=Date.now(),lb=o.lb,misma=lb&&n-o.lbT<900&&Math.abs(a.x-lb.x)<lb.w*.35&&Math.abs(a.y-lb.y)<lb.w*.35&&Math.abs(a.w-lb.w)<lb.w*.3;
+  o.lb=a;o.lbT=n;const r=compara(a.d);if(!misma)o.unk=0;
+  let es=0;if(r==='nuevo')es=350;else if(r==='rep'||r==='ya')es=misma?2000:300;else if(r==='desc'){o.unk=(o.unk||0)+1;if(o.unk>=3)es=1500}
+  if(es&&FW)FW.postMessage({cmd:'espera',cam:c.id,ms:es})};
  if(o.mstp)return true;
  o.t=WT.set(async()=>{if(!document.hidden)baHold();if(o.busy)return;const ahora=Date.now();if(o.next&&ahora<o.next)return;o.busy=true;
   try{const vis=o.box&&o.box.offsetParent!==null&&!document.hidden;let fr=null,fw=0,fh=0;
@@ -5528,6 +5535,12 @@ html body aside#side #sbft *{transition:none!important;animation:none!important}
 #ba_hold .bah_nada{font-size:12px;color:#888}
 
 #ba_hold .bah_v{display:none!important}
+
+/* fluidez al desplazar: el fondo decorativo va en una capa fija propia y las tarjetas muy grandes no desenfocan lo que hay detrás */
+#ndm_bg{position:fixed;inset:0;z-index:-1;pointer-events:none;will-change:transform;transform:translateZ(0)}
+html body.bgl,html body.inapp.bgl{background-image:none!important;background-attachment:scroll!important}
+#view .card:has(table tr:nth-child(12)),#view .card.scroll{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(255,255,255,.93)!important}
+#view table tr{contain:layout style}
 </style>
 <script>
 (function(){
@@ -5541,6 +5554,14 @@ html body aside#side #sbft *{transition:none!important;animation:none!important}
   if(!nav.contains(e.target)){nav.scrollTop+=e.deltaY;e.preventDefault();return}
   const top=nav.scrollTop<=0&&e.deltaY<0,bot=nav.scrollTop+nav.clientHeight>=nav.scrollHeight-1&&e.deltaY>0;if(top||bot)e.preventDefault()},{passive:false,capture:true});
 })();
+</script>
+
+<script>
+/* fondo decorativo en una capa fija: se copia el fondo del cuerpo (que cambia con el tema de cada institución) */
+(function(){let k='';function fondo(){const b=document.body;if(!b)return;const key=b.className.replace(/\bbgl\b/g,'').trim()+'|'+getComputedStyle(document.documentElement).getPropertyValue('--red');if(key===k&&document.getElementById('ndm_bg'))return;k=key;
+ b.classList.remove('bgl');const cs=getComputedStyle(b),img=cs.backgroundImage,col=cs.backgroundColor;let d=document.getElementById('ndm_bg');if(!d){d=document.createElement('div');d.id='ndm_bg';b.prepend(d)}
+ d.style.backgroundImage=img;d.style.backgroundColor=col;d.style.backgroundSize=cs.backgroundSize;d.style.backgroundRepeat=cs.backgroundRepeat;d.style.backgroundPosition=cs.backgroundPosition;if(img&&img!=='none')b.classList.add('bgl')}
+ addEventListener('load',fondo);setInterval(fondo,1500);document.addEventListener('DOMContentLoaded',fondo)})();
 </script>
 </body>
 </html>
