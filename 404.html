@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>New Digital Marketing.edu</title>
+<script>
+/* Enlace propio de cada institución: /maria-del-angel  →  /#maria-del-angel
+   (GitHub Pages muestra este archivo para cualquier dirección que no exista) */
+(function () {
+  var partes = location.pathname.replace(/\/+$/, '').split('/');
+  var slug = (partes.pop() || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  var base = partes.join('/') + '/';
+  location.replace(base + (slug ? '#' + slug : ''));
+})();
+</script>
+</head>
+<body style="font-family:system-ui,sans-serif;color:#555;text-align:center;padding-top:20vh">
+<p>Abriendo New Digital Marketing.edu…</p>
+<p><a href="/">Ir al inicio</a></p>
+</body>
+</html>

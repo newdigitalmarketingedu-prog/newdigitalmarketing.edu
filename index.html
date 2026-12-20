@@ -759,6 +759,9 @@ aside#side nav#nav .soon{margin-left:auto;font-size:9.5px;font-weight:700;text-t
 </style>
 </head>
 <body>
+<div id="ndm_load" role="status" aria-live="polite"><div class="ndl_c"><div class="ndl_sp" aria-hidden="true"></div><span>Cargando…</span></div></div>
+<script>/* se quita cuando llega la configuración de la nube (o a los 6 s como máximo) */
+window.ndmListo=function(){var d=document.getElementById('ndm_load');if(!d||d.__fuera)return;d.__fuera=1;d.classList.add('fuera');setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},260)};setTimeout(window.ndmListo,6000);</script>
 <div id="login">
 <div class="scene" aria-hidden="true"><div class="world" id="world"><div class="floor"></div></div></div>
 <span id="ndmlink" style="display:none;position:absolute;right:22px;bottom:16px;z-index:2;font-size:13px;font-weight:600;color:var(--red)">New Digital Marketing<a href="#" onclick="ndmPin();return false" title="Volver al inicio de New Digital Marketing.edu" style="color:inherit;text-decoration:none">.edu</a></span>
@@ -4827,10 +4830,10 @@ window.ndmPin=function(){if($('pinbk'))return;const bk=document.createElement('d
  inp.addEventListener('input',()=>{inp.value=inp.value.replace(/\D/g,'');er.textContent=''});inp.addEventListener('keydown',e=>{if(e.key==='Enter')go();if(e.key==='Escape')close()});$('pinok').onclick=go;$('pinx').onclick=close;bk.addEventListener('mousedown',e=>{if(e.target===bk)close()});setTimeout(()=>inp.focus(),30)};
 
 /* ---------- sincronización compartida (si la plataforma la ofrece) ---------- */
-async function startSync(){let db;try{db=await ndmDB()}catch(e){return}if(!db)return;const ref=db.doc('g_cfg/system');let last='',ready=false;
+async function startSync(){let db;try{db=await ndmDB()}catch(e){window.ndmListo&&ndmListo();return}if(!db){window.ndmListo&&ndmListo();return}const ref=db.doc('g_cfg/system');let last='',ready=false;
  pushFn=()=>{if(!ready)return;const s=JSON.stringify(shared());if(s!==last){last=s;ref.set({s}).catch(()=>{})}};
- ref.onSnapshot(sn=>{if(sn.metadata&&sn.metadata.hasPendingWrites)return;if(!(sn.metadata&&sn.metadata.fromCache)){if(!ready){ready=true;let rt=0;try{rt=sn.exists?(JSON.parse((sn.data()||{}).s||'{}').t||0):0}catch(e){}if(SYS.t&&(!sn.exists||rt<SYS.t))setTimeout(()=>pushFn&&pushFn(),50)}}
-  if(sn.exists){const s=(sn.data()||{}).s;if(s&&s!==last){try{const o=JSON.parse(s);if(o&&Array.isArray(o.patches)&&(o.t||0)>(SYS.t||0)){last=s;SYS.ver=o.ver;SYS.pid=o.pid;SYS.patches=o.patches;SYS.insts=mergeTipo(SYS.insts,Object.assign(blank().insts,o.insts||{}));SYS.cdata=o.cdata||{};SYS.t=o.t;LSset(KEY,JSON.stringify(SYS));applyAll();if(open)render()}}catch(e){}}}},()=>{})}
+ ref.onSnapshot(sn=>{if(sn.metadata&&sn.metadata.hasPendingWrites)return;if(!(sn.metadata&&sn.metadata.fromCache)){if(!ready){ready=true;let rt=0;try{rt=sn.exists?(JSON.parse((sn.data()||{}).s||'{}').t||0):0}catch(e){}if(SYS.t&&(!sn.exists||rt<SYS.t))setTimeout(()=>pushFn&&pushFn(),50);setTimeout(()=>{try{window.ndmIrAlEnlace&&ndmIrAlEnlace()}catch(e){}window.ndmListo&&ndmListo()},30)}}
+  if(sn.exists){const s=(sn.data()||{}).s;if(s&&s!==last){try{const o=JSON.parse(s);if(o&&Array.isArray(o.patches)&&(o.t||0)>(SYS.t||0)){last=s;SYS.ver=o.ver;SYS.pid=o.pid;SYS.patches=o.patches;SYS.insts=mergeTipo(SYS.insts,Object.assign(blank().insts,o.insts||{}));SYS.cdata=o.cdata||{};SYS.t=o.t;LSset(KEY,JSON.stringify(SYS));applyAll();if(open)render();try{window.ndmIrAlEnlace&&ndmIrAlEnlace()}catch(e){}}}catch(e){}}}},()=>{window.ndmListo&&ndmListo()})}
 
 /* ---------- otra pestaña del mismo navegador guardó cambios: tomarlos ---------- */
 addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;try{const o=JSON.parse(e.newValue);if(o&&Array.isArray(o.patches)&&(o.t||0)>(SYS.t||0)){const b=blank();SYS=Object.assign(b,o,{insts:mergeTipo(SYS.insts,Object.assign(b.insts,o.insts||{})),hist:o.hist||[],cdata:o.cdata||{}});applyAll();if(open)render()}}catch(er){}});
@@ -5007,7 +5010,7 @@ P.innerHTML='<div class="pw"><div class="ph"><svg class="mk" width="58" viewBox=
 document.body.appendChild(P);
 
 function card(i){const th=(typeof TH!=='undefined'&&TH[i])||{},c=th.a||'#FC3030';
- return '<button type="button" class="pc" data-i="'+i+'" style="--ic:'+h(c)+'" aria-label="Ingresar a '+h(INST[i])+'"><span class="lo" aria-hidden="true">'+h(ini(INST[i]))+'</span><span class="nm">'+h(INST[i])+'</span><span class="go" aria-hidden="true">→</span></button>'}
+ return '<button type="button" class="pc" data-i="'+i+'" style="--ic:'+h(c)+'" aria-label="Ingresar a '+h(INST[i])+'"><span class="lo" aria-hidden="true">'+h(ini(INST[i]))+'</span><span class="nm">'+h(INST[i])+'</span><span class="lk" role="button" tabindex="0" data-cp="'+i+'" title="Copiar el enlace de inicio de sesión de '+h(INST[i])+'" aria-label="Copiar enlace de '+h(INST[i])+'">🔗</span><span class="go" aria-hidden="true">→</span></button>'}
 function sec(t,title,col,L){return '<section style="--pc:'+col+'"><h2>'+title+' <i>'+L.length+'</i></h2>'+(L.length?'<div class="pg">'+L.map(card).join('')+'</div>':'<div class="pe">'+(q?'Ninguna institución '+(t==='est'?'estatal':'privada')+' coincide con la búsqueda.':'Aún no hay instituciones '+(t==='est'?'estatales':'privadas')+' registradas.')+'</div>')+'</section>'}
 window.ndmPortalRender=function(){const box=$('plist');if(!box)return;const all=[];for(let i=1;i<INST.length;i++){if(isHid(i))continue;if(q&&!nz(INST[i]).includes(q))continue;all.push(i)}
  const pr=all.filter(i=>tipo(i)!=='est'),es=all.filter(i=>tipo(i)==='est');
@@ -5019,7 +5022,7 @@ window.ndmShowPortal=function(){const sl=$('sch');if(sl&&sl.selectedIndex!==0){s
 {const oatNT=applyTheme;applyTheme=window.applyTheme=function(){const d=document.documentElement;d.classList.add('ndm-nt');const r=oatNT.apply(this,arguments);void d.offsetWidth;requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.remove('ndm-nt')));return r}}
 window.ndmOpenInst=function(i){const sel=$('sch');if(!sel||i<0||i>=INST.length)return;sel.selectedIndex=i;applyTheme(i);hidePortal();const lb=document.querySelector('#login .lbox');if(lb){lb.classList.remove('ndm-pop');void lb.offsetWidth}setTimeout(()=>{const u=$('u');if(u)try{u.focus({preventScroll:true})}catch(e){}},60)};
 
-P.addEventListener('click',e=>{const c=e.target.closest('.pc');if(c){ndmOpenInst(+c.dataset.i);return}
+P.addEventListener('click',e=>{const k=e.target.closest('[data-cp]');if(k){e.preventDefault();e.stopPropagation();ndmCopiaEnlace(+k.dataset.cp,k);return}const c=e.target.closest('.pc');if(c){ndmOpenInst(+c.dataset.i);return}
  const b=e.target.closest('[data-f]');if(b){f=b.dataset.f;P.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('on',x===b));ndmPortalRender();return}
 });
 $('pq').addEventListener('input',e=>{q=nz(e.target.value);ndmPortalRender()});
@@ -5035,6 +5038,11 @@ const B=window.__B||{},sel=$('sch');
 if(sel&&sel.selectedIndex>0&&!isHid(sel.selectedIndex))hidePortal();
 else if(B.sp&&sel&&sel.selectedIndex>0)hidePortal();
 else ndmShowPortal();
+/* enlace de una institución agregada desde Configuración: en un navegador nuevo su identificador llega de la nube
+   un momento después; al llegar, se abre su inicio de sesión (una sola vez y solo si nadie eligió otra cosa) */
+window.ndmIrAlEnlace=function(){const w=String((window.__B||{}).h||'').split(/[?&]/)[0];if(!w||window.__enlHecho||(typeof S!=='undefined'&&S.user))return;
+ const i=SL.indexOf(w);if(i<=0||isHid(i))return;window.__enlHecho=1;const sl=$('sch');if(P.hidden&&sl&&sl.selectedIndex===i)return;ndmOpenInst(i);try{history.replaceState(null,'','#'+w)}catch(e){}};
+P.addEventListener('pointerdown',()=>{window.__enlHecho=1},true);
 
 /* --- menú lateral: todo el panel actual dentro del módulo Marketing --- */
 /* íconos de línea de los módulos (mismo estilo que los de Marketing) */
@@ -5548,6 +5556,19 @@ html body aside#side nav#nav button:not(.on){-webkit-text-stroke:0}
 /* fluidez: el efecto de vidrio (desenfoque del fondo) solo en las tarjetas; botones, campos y listas no lo necesitan
    (están sobre tarjetas casi blancas) y con cientos de ellos la tarjeta gráfica se satura al desplazar */
 html body:not(#_) :is(input,select,textarea,.btn,button,.tag),html body:not(#_) #view :is(.card,.kpi,.lbox,.fam,.col,.cal div,.mood div){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+
+/* pantalla de carga: evita ver por un instante instituciones o diseño antiguos mientras llega la configuración de la nube */
+#ndm_load{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:#fff;transition:opacity .25s ease}
+#ndm_load.fuera{opacity:0;pointer-events:none}
+#ndm_load .ndl_c{display:flex;flex-direction:column;align-items:center;gap:14px;color:#6b6b73;font:500 14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#ndm_load .ndl_sp{width:38px;height:38px;border-radius:50%;border:3px solid #f1d4d4;border-top-color:#FC3030;animation:ndlg .8s linear infinite}
+@keyframes ndlg{to{transform:rotate(360deg)}}
+/* enlace propio de cada institución */
+#portal .pc .lk{flex:none;width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#8a8a93;font-size:15px;transition:background .15s ease,color .15s ease}
+#portal .pc .lk:hover{background:#ececf1;color:#1d1d20}
+#portal .pc .lk.ok{color:#1e8449}
+.ndm-enl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ndm-enl code{flex:1;min-width:240px;padding:10px 12px;border-radius:10px;background:#f6f6f9;border:1px solid #e6e6ec;font:600 14px ui-monospace,Consolas,monospace;color:#1d1d20;word-break:break-all;user-select:all}
 </style>
 <script>
 (function(){
@@ -5568,6 +5589,36 @@ html body:not(#_) :is(input,select,textarea,.btn,button,.tag),html body:not(#_) 
  b.classList.remove('bgl');const cs=getComputedStyle(b),img=cs.backgroundImage,col=cs.backgroundColor;let d=document.getElementById('ndm_bg');if(!d){d=document.createElement('div');d.id='ndm_bg';b.prepend(d)}
  d.style.backgroundImage=img;d.style.backgroundColor=col;d.style.backgroundSize=cs.backgroundSize;d.style.backgroundRepeat=cs.backgroundRepeat;d.style.backgroundPosition=cs.backgroundPosition;if(img&&img!=='none')b.classList.add('bgl')}
  let fq=0;const pide=()=>{if(fq)return;fq=1;requestAnimationFrame(()=>{fq=0;fondo()})};addEventListener('load',fondo);document.addEventListener('DOMContentLoaded',()=>{fondo();new MutationObserver(pide).observe(document.body,{attributes:true,attributeFilter:['class','data-th','data-lg','style']});new MutationObserver(pide).observe(document.documentElement,{attributes:true,attributeFilter:['style','class','data-th']})})})();
+</script>
+
+<script>
+/* ===== Enlace propio de cada institución: https://dominio/<identificador> abre directo su inicio de sesión =====
+   (el archivo 404.html del sitio convierte /<identificador> en /#<identificador>) */
+(function(){
+ const base=()=>location.origin+location.pathname.replace(/[^/]*$/,'');
+ /* el enlace de una institución abre su inicio de sesión aunque la lista de instituciones llegue de la nube después
+    (antes, la primera vez se quedaba en el gestor de instituciones y había que pegar el enlace otra vez) */
+ const pedido=(window.__B&&window.__B.h)||location.hash.slice(1);
+ window.ndmIrAlEnlace=function(){try{if(!pedido||typeof SL==='undefined'||(window.S&&S.user)||(typeof S!=='undefined'&&S.user))return;
+   const i=SL.indexOf(decodeURIComponent(pedido));if(i<=0||(window.ndmHid&&ndmHid(i)))return;
+   const P=document.getElementById('portal'),sel=document.getElementById('sch');
+   if((P&&!P.hidden)||(sel&&sel.selectedIndex!==i)){if(window.ndmOpenInst)ndmOpenInst(i)}
+   if(location.hash.slice(1)!==SL[i])try{history.replaceState(null,'',location.pathname+location.search+'#'+SL[i])}catch(e){}}catch(e){}};
+ {const ol=window.ndmListo;window.ndmListo=function(){window.ndmIrAlEnlace();return ol&&ol.apply(this,arguments)}}
+ addEventListener('load',()=>setTimeout(window.ndmIrAlEnlace,0));
+ window.ndmEnlace=i=>{const s=(typeof SL!=='undefined'&&SL[i])||'';return s?base()+s:base()};
+ window.ndmCopiaEnlace=function(i,el){const u=ndmEnlace(i);const ok=()=>{if(!el)return;const o=el.textContent;el.classList.add('ok');el.textContent='✓';setTimeout(()=>{el.textContent=o;el.classList.remove('ok')},1400)};
+  try{navigator.clipboard.writeText(u).then(ok,()=>{prompt('Copia el enlace:',u)})}catch(e){prompt('Copia el enlace:',u)}};
+ /* tarjeta en Configuración y Usuarios */
+ addEventListener('load',()=>{if(typeof V==='undefined'||!V.config)return;const oc=V.config;V.config=function(){const r=oc.apply(this,arguments);try{
+   const v=document.getElementById('view');if(!v||document.getElementById('ndm_enl')||!document.getElementById('cta_q'))return r;const i=S.inst||0,u=ndmEnlace(i);
+   const c=document.createElement('div');c.className='card';c.id='ndm_enl';
+   c.innerHTML='<h3 style="margin:0 0 4px">Enlace de inicio de sesión de esta institución</h3><p class="note" style="margin:0 0 10px">Compártelo con el personal, docentes, alumnos y padres de <b>'+String(INST[i]||'').replace(/</g,'&lt;')+'</b>: abre directamente su inicio de sesión, sin mostrar las demás instituciones.</p><div class="ndm-enl"><code>'+u.replace(/</g,'&lt;')+'</code><button class="btn" type="button" id="ndm_enl_cp">Copiar enlace</button><a class="btn g" href="'+u.replace(/"/g,'&quot;')+'" target="_blank" rel="noopener">Abrir</a></div>';
+   v.insertBefore(c,v.firstChild);
+   /* solo en el submódulo «Cuentas» (en «Módulos» la tarjeta de cuentas está oculta) */
+   const cq=document.getElementById('cta_q'),cc=cq&&cq.closest('#view > .card');if(cc&&cc.style.display==='none')c.style.display='none';else{c.style.marginTop='0';if(cc)cc.style.marginTop=''}
+   document.getElementById('ndm_enl_cp').onclick=e=>ndmCopiaEnlace(i,e.currentTarget)}catch(e){}return r}});
+})();
 </script>
 </body>
 </html>
