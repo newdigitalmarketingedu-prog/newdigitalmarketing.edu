@@ -2418,8 +2418,15 @@ const FA_URL='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15';
 let faP=null;
 function faLoad(){if(faP)return faP;
  faP=(window.faceapi?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src=FA_URL+'/dist/face-api.js';s.onload=ok;s.onerror=()=>ko(new Error('No se pudo cargar el reconocimiento facial. Revisa la conexión a internet.'));document.head.appendChild(s)}))
-  .then(async()=>{const m=FA_URL+'/model';await faceapi.nets.tinyFaceDetector.loadFromUri(m);await faceapi.nets.faceLandmark68TinyNet.loadFromUri(m);await faceapi.nets.faceRecognitionNet.loadFromUri(m)})
+  .then(async()=>{const m=FA_URL+'/model';await faceapi.nets.tinyFaceDetector.loadFromUri(m);await faceapi.nets.faceLandmark68TinyNet.loadFromUri(m);await faceapi.nets.faceRecognitionNet.loadFromUri(m);
+   /* detector de respaldo (más preciso con lentes o poca luz): se carga después, sin hacer esperar */
+   faceapi.nets.ssdMobilenetv1.loadFromUri(m).catch(()=>{})})
   .catch(e=>{faP=null;throw e});return faP}
+/* busca rostros: primero el detector rápido; si no encuentra (lentes, luz, distancia), prueba con otro tamaño y con el detector de respaldo */
+async function detCaras(src,thr){const T=faceapi.TinyFaceDetectorOptions,full=o=>faceapi.detectAllFaces(src,o).withFaceLandmarks(true).withFaceDescriptors();
+ let r=await full(new T({inputSize:416,scoreThreshold:thr||.45}));if(r.length)return r;
+ r=await full(new T({inputSize:224,scoreThreshold:.4}));if(r.length)return r;
+ if(faceapi.nets.ssdMobilenetv1.isLoaded)r=await full(new faceapi.SsdMobilenetv1Options({minConfidence:.4}));return r}
 const bioF=()=>{if(!S.bioF||typeof S.bioF!=='object'||Array.isArray(S.bioF))S.bioF={};return S.bioF};
 const vNorm=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n)};
 const vPack=v=>btoa(String.fromCharCode(...vNorm(v).map(x=>Math.max(-127,Math.min(127,Math.round(x*254)))&255)));
@@ -2452,7 +2459,7 @@ function bmF(){const el=$('bm_f');if(!el||!BM)return;const b=bioD(),e=b.enr[BM.k
  el.innerHTML=`${reg?`<div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">${F.ph?`<img src="${F.ph}" alt="" style="width:64px;height:64px;border-radius:12px;object-fit:cover">`:''}<div>${tag('Registrado')} <span class="mu">${fD(e.f)}${e.fm==='t'?' · en el terminal':' · '+(F.n||N)+' fotos'}</span></div></div>`:`<p style="margin:0 0 10px">${tag('Pendiente')}</p>`}
   <div style="display:flex;gap:6px;margin-bottom:10px">${[['c','Con la cámara'],['t','En el terminal facial']].map(([m,l])=>`<button class="btn${BM.fmode===m?'':' g'}" style="padding:5px 11px;font-size:13px" onclick="BMset('fmode','${m}')">${l}</button>`).join('')}</div>
   ${BM.fmode==='c'?`<div style="position:relative"><video id="bm_v" playsinline muted style="display:none;width:100%;max-height:300px;border-radius:12px;background:#000;object-fit:cover;transform:scaleX(-1)"></video></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn g" id="bm_cam" onclick="ndmBioCam()">${BM.st?'Apagar cámara':'Encender cámara'}</button><button class="btn" id="bm_cap" onclick="ndmBioFoto()">Capturar foto (${BM.caps.length}/${N})</button>${F.d?'<button class="btn g" onclick="ndmBioProbar()">Probar reconocimiento</button>':''}</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn g" id="bm_cam" onclick="ndmBioCam()">${BM.st?'Apagar cámara':'Encender cámara'}</button><button class="btn" id="bm_cap" onclick="ndmBioFoto()">Capturar foto (${BM.caps.length}/${N})</button>${F.d?'<button class="btn g" onclick="ndmBioLentes()">'+(F.lentes?'Volver a agregar fotos con lentes':'Agregar fotos con lentes')+'</button><button class="btn g" onclick="ndmBioProbar()">Probar reconocimiento</button>':''}</div>
   <p id="bm_fs" class="note" style="font-weight:600">Mira de frente a la cámara, con buena luz y sin lentes oscuros. Se toman ${N} fotos y se guarda la firma facial.</p>`
   :`<label>Terminal</label>${bmDisp('Facial')}<p class="note">En el terminal: <b>Usuario nuevo</b> → N.º de usuario <b>${esc(bmUid())}</b> → <b>Rostro</b>, y sigue las indicaciones. Luego confirma aquí.</p><button class="btn" onclick="ndmBioTerm('f')">Ya lo registré en el terminal</button>`}
   ${reg?`<div style="margin-top:10px"><button class="btn g" style="font-size:12px;padding:4px 10px" onclick="ndmBioBorrar('f')">Borrar registro facial</button></div>`:''}`;
@@ -2464,7 +2471,7 @@ window.ndmBioCam=async function(){if(BM.st){bioCamStop();return}
  catch(e){bioCamStop();bmMsg('bm_fs',e&&e.name==='NotAllowedError'?'No hay permiso para usar la cámara: actívalo en el navegador.':(e&&e.message)||'No se pudo abrir la cámara.',false)}};
 async function bmLeer(){const v=$('bm_v');if(!BM.st||!v||!v.videoWidth){bmMsg('bm_fs','Primero enciende la cámara.',false);return null}
  try{await faLoad()}catch(e){bmMsg('bm_fs',e.message,false);return null}
- const r=await faceapi.detectAllFaces(v,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.5})).withFaceLandmarks(true).withFaceDescriptors();
+ const r=await detCaras(v,.5);
  if(!r.length){bmMsg('bm_fs','No se ve ningún rostro. Acércate y mira de frente.',false);return null}
  if(r.length>1){bmMsg('bm_fs','Hay más de una persona frente a la cámara. Debe aparecer solo el alumno.',false);return null}
  const x=r[0],bx=x.detection.box;if(bx.width<v.videoWidth*.18){bmMsg('bm_fs','El rostro está muy lejos. Acércate un poco a la cámara.',false);return null}
@@ -2473,12 +2480,15 @@ function bmMini(v,bx){const c=document.createElement('canvas');c.width=c.height=
  c.getContext('2d').drawImage(v,Math.max(0,cx-s/2),Math.max(0,cy-s/2),s,s,0,0,64,64);return c.toDataURL('image/jpeg',.7)}
 window.ndmBioFoto=async function(){if(!consOk()||BM.ocup)return;BM.ocup=1;try{await bmFoto()}finally{if(BM)BM.ocup=0}};
 async function bmFoto(){const N=bioD().fa.muestras||3;bmMsg('bm_fs','Leyendo el rostro…');const r=await bmLeer();if(!r)return;
- if(BM.caps.length){const s=vSim(vNorm(r.d),vNorm(BM.caps[0].d));if(s<bioD().fa.umbral-10){bmMsg('bm_fs','Esta foto no coincide con las anteriores ('+s+' %). Debe ser la misma persona.',false);return}}
+ if(BM.caps.length){const s=vSim(vNorm(r.d),vNorm(BM.caps[0].d));if(s<bioD().fa.umbral-(BM.lentes?16:10)){bmMsg('bm_fs','Esta foto no coincide con las anteriores ('+s+' %). Debe ser la misma persona.',false);return}}
  BM.caps.push({d:r.d,ph:BM.caps.length?null:bmMini(r.v,r.box)});
- if(BM.caps.length<N){const b=$('bm_cap');if(b)b.textContent='Capturar foto ('+BM.caps.length+'/'+N+')';bmMsg('bm_fs','Foto '+BM.caps.length+' de '+N+' lista. Gira un poco la cabeza y captura la siguiente.',true);return}
+ if(BM.caps.length<N){const b=$('bm_cap');if(b)b.textContent='Capturar foto'+(BM.lentes?' con lentes':'')+' ('+BM.caps.length+'/'+N+')';bmMsg('bm_fs','Foto '+BM.caps.length+' de '+N+' lista. Gira un poco la cabeza y captura la siguiente.',true);return}
  const avg=BM.caps[0].d.map((_,i)=>BM.caps.reduce((s,c)=>s+vNorm(c.d)[i],0)/BM.caps.length);
- const k=BM.k,b=bioD(),F=bioF();F[k]=Object.assign({},F[k],{d:vPack(avg),ph:BM.caps[0].ph,n:N});const e=b.enr[k]||(b.enr[k]={});e.f=hoy();e.fm='c';BM.caps=[];bioSave();bmF();bmMsg('bm_fs','Rostro registrado. Puedes usar «Probar reconocimiento» para comprobarlo.',true)};
-window.ndmBioProbar=async function(){const F=bioF()[BM.k];if(!F||!F.d)return;bmMsg('bm_fs','Comprobando…');const r=await bmLeer();if(!r)return;const s=vSim(vNorm(r.d),vUnpack(F.d)),u=bioD().fa.umbral;
+ const k=BM.k,b=bioD(),F=bioF(),fotos=BM.caps.map(c=>vPack(c.d));
+ if(BM.lentes&&F[k]&&F[k].d){const ds=[...(F[k].ds||[]),vPack(avg),...fotos].slice(-12);F[k]=Object.assign({},F[k],{ds,lentes:1});BM.lentes=0;BM.caps=[];bioSave();bmF();bmMsg('bm_fs','Fotos con lentes agregadas. Ahora se reconoce con y sin lentes.',true);return}
+ F[k]=Object.assign({},F[k],{d:vPack(avg),ds:fotos,ph:BM.caps[0].ph,n:N});delete F[k].lentes;const e=b.enr[k]||(b.enr[k]={});e.f=hoy();e.fm='c';BM.caps=[];bioSave();bmF();bmMsg('bm_fs','Rostro registrado. Si usa lentes, presiona «Agregar fotos con lentes» y repite con sus lentes puestos.',true)};
+window.ndmBioLentes=function(){if(!BM)return;BM.lentes=1;BM.caps=[];const b=$('bm_cap');if(b)b.textContent='Capturar foto con lentes (0/'+(bioD().fa.muestras||3)+')';bmMsg('bm_fs',BM.st?'Ponte los lentes y presiona «Capturar foto con lentes».':'Enciende la cámara, ponte los lentes y captura las fotos.',true)};
+window.ndmBioProbar=async function(){const F=bioF()[BM.k];if(!F||!F.d)return;bmMsg('bm_fs','Comprobando…');const r=await bmLeer();if(!r)return;const s=Math.max(...[F.d,...(F.ds||[])].map(x=>vSim(vNorm(r.d),vUnpack(x)))),u=bioD().fa.umbral;
  bmMsg('bm_fs',(s>=u?'✓ Reconocido: ':'✗ No coincide: ')+s+' % de similitud (umbral '+u+' %).',s>=u)};
 /* ----- huella ----- */
 const bmUid=()=>BM.dni||String(Object.keys(bioD().enr).indexOf(BM.k)+1001);
@@ -2538,7 +2548,11 @@ function bioMarca(p,metodo,cuando){const b=bioD(),now=cuando||new Date(),f=cuand
   if(ya){if(b.reg.salida&&mins(hm)-mins(ya.h)>=(b.reg.dup||5)&&!ya.hs){ya.hs=hm;r={p,hm,e:'Salida',metodo}}else r={p,hm,e:'Ya registrado ('+ya.e+')',metodo,rep:1}}
   else{A.unshift({f,t:p.t,n:p.n,g:p.g,h:hm,e,m:metodo});if(A.length>5000)A.length=5000;r={p,hm,e,metodo}}}
  if(!cuando){try{logEv('c','Asistencia biométrica: '+p.n)}catch(x){}bioSave()}return r}
-function bioAviso(r,err){if(!r&&!err)return;try{const hm=document.querySelector('#ba_hold .bah_msg');if(hm&&r)hm.textContent=r.p.n+' · '+r.e+' ('+r.hm+')'}catch(e){};const it=r?{t:new Date().toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),msg:r.p.n+' · '+r.e+' ('+r.hm+') · '+r.metodo,ok:!r.rep,k:r.p.t+'|'+r.p.n}:{t:new Date().toLocaleTimeString('es-PE'),msg:err,ok:false};
+function bioAviso(r,err){if(!r&&!err)return;
+ /* última lectura debajo de la cámara del recuadro flotante */
+ try{if(r){const F=bioF()[r.p.t+'|'+r.p.n]||{},ya=/^Ya/.test(r.e),cls=ya?'rep':r.e==='Tardanza'?'tar':r.e==='Salida'?'sal':'ok';
+  BA.ultH=`${F.ph?`<img src="${F.ph}" alt="">`:`<span class="bah_ini">${esc(String(r.p.n).trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase())}</span>`}<div class="bah_tx"><b>${esc(r.p.n)}</b><small>${esc(r.p.tipo||'')}${r.p.g?' · '+esc(r.p.g):''}</small><span class="bah_e ${cls}">${esc(ya?r.e.replace(/^Ya registrado/,'Ya marcó'):r.e)} · ${esc(r.hm)} · ${esc(r.metodo)}</span></div>`;
+  const u=document.querySelector('#ba_hold .bah_last');if(u){u.innerHTML=BA.ultH;u.classList.remove('nuevo');void u.offsetWidth;u.classList.add('nuevo')}}}catch(e){};const it=r?{t:new Date().toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),msg:r.p.n+' · '+r.e+' ('+r.hm+') · '+r.metodo,ok:!r.rep,k:r.p.t+'|'+r.p.n}:{t:new Date().toLocaleTimeString('es-PE'),msg:err,ok:false};
  BA.log.unshift(it);BA.log=BA.log.slice(0,8);try{beep(it.ok)}catch(e){}
  const box=$('ba_last');if(box&&r){const F=bioF()[it.k]||{};box.innerHTML=`<div style="display:flex;gap:14px;align-items:center">${F.ph?`<img src="${F.ph}" alt="" style="width:72px;height:72px;border-radius:14px;object-fit:cover">`:''}<div><b style="font-size:20px;display:block">${esc(r.p.n)}</b><span class="note">${esc(r.p.tipo)} · ${esc(r.p.g||'—')}</span><div style="margin-top:6px">${tag(/^Ya/.test(r.e)?'Pendiente':r.e==='Salida'?'Presente':r.e)} <b>${esc(r.e)}</b> · ${esc(r.hm)} · ${esc(r.metodo)}</div></div></div>`}
  const tb=$('ba_tab');if(tb)tb.innerHTML=bioAsTabla();const kk=$('ba_k');if(kk)kk.innerHTML=bioAsK();const ev=$('ba_ev');if(ev)ev.innerHTML=bioAsEv()}
@@ -2632,7 +2646,7 @@ window.ndmBioActivo=()=>bioAsOn();
 /* la marcación sigue activa aunque se cambie de módulo: las cámaras viven en un recuadro flotante hasta que se presione «Detener marcación» */
 function baHold(){const on=bioAsOn(),g=$('ba_cams');let h=$('ba_hold');
  if(!on){if(h)h.remove();return}
- if(!h){h=document.createElement('div');h.id='ba_hold';h.innerHTML='<div class="bah_hd"><span class="bah_dot"></span><b>Marcación biométrica activa</b></div><div class="bah_v"></div><div class="bah_bt"><button class="btn g" type="button" onclick="ndmSub(\'asistencia\',\'biom\')">Ver</button><button class="btn" type="button" onclick="ndmBioAsToggle()">Detener</button></div><div class="bah_msg"></div>';document.body.appendChild(h)}
+ if(!h){h=document.createElement('div');h.id='ba_hold';h.innerHTML='<div class="bah_hd"><span class="bah_dot"></span><b>Marcación biométrica activa</b></div><div class="bah_v"></div><div class="bah_last">'+(BA.ultH||'<span class="bah_nada">Aún no hay lecturas.</span>')+'</div><div class="bah_bt"><button class="btn g" type="button" onclick="ndmSub(\'asistencia\',\'biom\')">Ver</button><button class="btn" type="button" onclick="ndmBioAsToggle()">Detener</button></div><div class="bah_msg"></div>';document.body.appendChild(h)}
  const dest=g||h.querySelector('.bah_v');Object.values(BA.cams||{}).forEach(o=>{if(o.box&&o.box.parentNode!==dest){dest.appendChild(o.box);try{o.v.play()}catch(e){}}});
  h.style.display=g?'none':'';const m=h.querySelector('.bah_msg');if(m){const nC=Object.keys(BA.cams||{}).length;m.textContent=(nC?nC+' cámara'+(nC>1?'s':''):'')+(BA.hOn?(nC?' · ':'')+'lector de huella':'')}
  if(g){const bt=$('ba_btn');if(bt)bt.textContent='Detener marcación'}}
@@ -2653,14 +2667,18 @@ async function baCam(c,caras,umbral){const g=$('ba_cams')||document.body;let st;
   try{/* en segundo plano el navegador puede dejar de pintar el <video>: se toma el cuadro directo de la cámara */
    let src=v,W=v.videoWidth;if((document.hidden||v.readyState<2)&&o.ic){try{const bm=await o.ic.grabFrame();o.cv.width=bm.width;o.cv.height=bm.height;o.cv.getContext('2d').drawImage(bm,0,0);bm.close&&bm.close();src=o.cv;W=bm.width}catch(e){if(v.readyState<2){o.busy=false;return}}}
    else if(v.readyState<2){o.busy=false;return}
-   const r=await faceapi.detectAllFaces(src,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.45})).withFaceLandmarks(true).withFaceDescriptors();
-   const big=r.filter(x=>x.detection.box.width>=W*.15).sort((a,b)=>b.detection.box.width-a.detection.box.width)[0];
-   if(big){const d=vNorm(Array.from(big.descriptor));let best=null,bs=0;caras.forEach(cc=>{const s=vSim(d,cc.v);if(s>bs){bs=s;best=cc}});
-    if(best&&bs>=umbral){const m=bioMarca(best.p,'Rostro');if(m){bioAviso(m);eqUso(c.id,c.n,'Cámara',c.con,'Rostro',!m.rep)}}else bmMsg('ba_st','Rostro no reconocido en «'+c.n+'» ('+bs+' %). Acércate y mira de frente.',false)}}catch(e){}o.busy=false},700);
+   /* sin nadie frente a la cámara, el respaldo (más pesado) se intenta solo 1 de cada 3 lecturas */
+   o.k=(o.k||0)+1;const r=o.vacio>3&&o.k%3?await faceapi.detectAllFaces(src,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.45})).withFaceLandmarks(true).withFaceDescriptors():await detCaras(src);o.vacio=r.length?0:(o.vacio||0)+1;
+   const big=r.filter(x=>x.detection.box.width>=W*.1).sort((a,b)=>b.detection.box.width-a.detection.box.width)[0];
+   if(big){const d=vNorm(Array.from(big.descriptor)),per={};caras.forEach(cc=>{const s=vSim(d,cc.v);if(!per[cc.k]||s>per[cc.k].s)per[cc.k]={s,cc}});
+    const R2=Object.values(per).sort((a,b)=>b.s-a.s),best=R2[0]&&R2[0].cc,bs=R2[0]?R2[0].s:0,seg=R2[1]?R2[1].s:0;
+    /* con lentes la similitud baja unos puntos: se acepta hasta 7 puntos bajo el umbral si es claramente esa persona (10 puntos sobre la siguiente) en 2 cuadros seguidos */
+    let ok=best&&bs>=umbral;if(!ok&&best&&bs>=umbral-7&&bs-seg>=10){ok=o.cand===best.k&&Date.now()-o.candT<4000;o.cand=best.k;o.candT=Date.now()}else if(ok)o.cand='';
+    if(ok){const m=bioMarca(best.p,'Rostro');if(m){bioAviso(m);eqUso(c.id,c.n,'Cámara',c.con,'Rostro',!m.rep)}}else bmMsg('ba_st','Rostro no reconocido en «'+c.n+'» ('+bs+' %). Acércate y mira de frente.',false)}else o.cand=''}catch(e){}o.busy=false},250);
  return true}
 window.ndmBioAsToggle=async function(auto){if(bioAsOn()){bioAsStop();baFlag(false);bmMsg('ba_st','Marcación detenida.');return}
  const b=bioD(),F=bioF(),gente=bioGente(),porK={};gente.forEach(p=>porK[p.t+'|'+p.n]=p);BA.cams={};
- const caras=Object.entries(F).filter(([k,x])=>x&&x.d&&porK[k]).map(([k,x])=>({p:porK[k],v:vUnpack(x.d)})),huellas=Object.entries(F).filter(([k,x])=>x&&x.ht&&porK[k]).flatMap(([k,x])=>Object.values(x.ht).map(t=>({p:porK[k],t})));
+ const caras=Object.entries(F).filter(([k,x])=>x&&x.d&&porK[k]).flatMap(([k,x])=>[x.d,...(Array.isArray(x.ds)?x.ds:[])].map(s=>({p:porK[k],k,v:vUnpack(s)}))),huellas=Object.entries(F).filter(([k,x])=>x&&x.ht&&porK[k]).flatMap(([k,x])=>Object.values(x.ht).map(t=>({p:porK[k],t})));
  {const bt=$('ba_btn');if(bt)bt.textContent='Detener marcación'}let n=0;
  if(b.met.facial&&caras.length){if(!EQ.cams.length)await eqCams();
   if(EQ.cams.length){bmMsg('ba_st','Preparando el reconocimiento facial…');try{await faLoad()}catch(e){bmMsg('ba_st',e.message,false)}
@@ -5410,6 +5428,18 @@ html body aside#side #sbft *{transition:none!important;animation:none!important}
 .card:has(.bq){position:relative;z-index:40;overflow:visible!important}.card:has(.bql[style*="block"]){z-index:60}
 
 .basigue{display:flex;gap:12px;align-items:flex-start;margin-top:10px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--red) 9%,#fff);border:1px solid color-mix(in srgb,var(--red) 30%,#fff);color:#333}.basigue svg{flex:none;color:var(--red);margin-top:1px}.basigue b{display:block;font-size:13.5px}.basigue span{display:block;font-size:12.5px;color:#666;margin-top:2px}
+
+#ba_hold .bah_last{display:flex;gap:10px;align-items:center;margin-top:8px;padding:8px;border-radius:12px;background:#f6f7fa;min-height:52px}
+#ba_hold .bah_last.nuevo{animation:bahN .9s ease}
+@keyframes bahN{0%{background:#e3f6ea}100%{background:#f6f7fa}}
+#ba_hold .bah_last img,#ba_hold .bah_ini{width:40px;height:40px;border-radius:10px;object-fit:cover;flex:none}
+#ba_hold .bah_ini{display:flex;align-items:center;justify-content:center;background:var(--red);color:#fff;font-weight:700;font-size:13px}
+#ba_hold .bah_tx{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+#ba_hold .bah_tx b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ba_hold .bah_tx small{font-size:11px;color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ba_hold .bah_e{font-size:11.5px;font-weight:600;margin-top:2px}
+#ba_hold .bah_e.ok{color:#1e8449}#ba_hold .bah_e.tar{color:#b7791f}#ba_hold .bah_e.sal{color:#2563eb}#ba_hold .bah_e.rep{color:#777}
+#ba_hold .bah_nada{font-size:12px;color:#888}
 </style>
 <script>
 (function(){
