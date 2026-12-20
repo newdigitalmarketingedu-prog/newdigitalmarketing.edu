@@ -2648,9 +2648,13 @@ async function baCam(c,caras,umbral){const g=$('ba_cams')||document.body;let st;
  const box=document.createElement('div');box.style.cssText='position:relative';box.innerHTML=`<video playsinline muted style="width:100%;border-radius:12px;background:#000;object-fit:cover;aspect-ratio:4/3;transform:scaleX(-1)"></video><div style="position:absolute;left:8px;bottom:8px;right:8px;display:flex;justify-content:space-between;gap:6px;font-size:11px"><span style="background:#000a;color:#fff;padding:3px 8px;border-radius:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.n)}</span><span style="background:#000a;color:#fff;padding:3px 8px;border-radius:8px;white-space:nowrap">${esc(c.con)}</span></div>`;g.appendChild(box);
  const v=box.querySelector('video');v.srcObject=st;try{await v.play()}catch(e){}
  const o={st,v,t:0,busy:false};BA.cams[c.id]=o;baHold();
- o.box=box;o.t=WT.set(async()=>{baHold();if(v.paused)try{v.play()}catch(e){}if(o.busy||v.readyState<2)return;o.busy=true;
-  try{const r=await faceapi.detectAllFaces(v,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.45})).withFaceLandmarks(true).withFaceDescriptors();
-   const big=r.filter(x=>x.detection.box.width>=v.videoWidth*.15).sort((a,b)=>b.detection.box.width-a.detection.box.width)[0];
+ o.box=box;try{if(window.ImageCapture&&tr)o.ic=new ImageCapture(tr)}catch(e){}o.cv=document.createElement('canvas');
+ o.t=WT.set(async()=>{if(!document.hidden)baHold();if(v.paused)try{v.play()}catch(e){}if(o.busy)return;o.busy=true;
+  try{/* en segundo plano el navegador puede dejar de pintar el <video>: se toma el cuadro directo de la cámara */
+   let src=v,W=v.videoWidth;if((document.hidden||v.readyState<2)&&o.ic){try{const bm=await o.ic.grabFrame();o.cv.width=bm.width;o.cv.height=bm.height;o.cv.getContext('2d').drawImage(bm,0,0);bm.close&&bm.close();src=o.cv;W=bm.width}catch(e){if(v.readyState<2){o.busy=false;return}}}
+   else if(v.readyState<2){o.busy=false;return}
+   const r=await faceapi.detectAllFaces(src,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.45})).withFaceLandmarks(true).withFaceDescriptors();
+   const big=r.filter(x=>x.detection.box.width>=W*.15).sort((a,b)=>b.detection.box.width-a.detection.box.width)[0];
    if(big){const d=vNorm(Array.from(big.descriptor));let best=null,bs=0;caras.forEach(cc=>{const s=vSim(d,cc.v);if(s>bs){bs=s;best=cc}});
     if(best&&bs>=umbral){const m=bioMarca(best.p,'Rostro');if(m){bioAviso(m);eqUso(c.id,c.n,'Cámara',c.con,'Rostro',!m.rep)}}else bmMsg('ba_st','Rostro no reconocido en «'+c.n+'» ('+bs+' %). Acércate y mira de frente.',false)}}catch(e){}o.busy=false},700);
  return true}
@@ -5080,7 +5084,7 @@ const TIT0=document.title,ICO0=(document.querySelector('link[rel~="icon"]')||{})
 let tabK='';
 const MONO={};/* el monograma de cada nombre se dibuja una sola vez */
 function pestana(i){if(document.hidden&&tabK)return;const enPortal=(()=>{const p=$('portal');return p&&p.style.display!=='none'&&getComputedStyle(p).display!=='none'&&!S.user})();
- const nom=enPortal?'':String((INST||[])[i]||'');document.title=nom||TIT0;
+ const nom=enPortal?'':String((INST||[])[i]||''),mk=!enPortal&&window.ndmBioActivo&&ndmBioActivo();document.title=(mk?'● Marcando asistencia · ':'')+(nom||TIT0);
  const box=$(S.user?'slogo':'llogo'),vis=e=>e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden',img=box?[...box.querySelectorAll('img')].find(vis):null,svg=img||!box?null:[...box.querySelectorAll('svg')].find(vis);
  const src=img?img.currentSrc||img.src:svg?'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg)):(nom?(MONO[nom]||(MONO[nom]=monograma(nom))):'');
  const k=nom+'|'+(src.length+':'+src.slice(-40));if(k===tabK)return;tabK=k;
