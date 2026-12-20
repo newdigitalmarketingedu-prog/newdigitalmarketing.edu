@@ -761,7 +761,7 @@ aside#side nav#nav .soon{margin-left:auto;font-size:9.5px;font-weight:700;text-t
 <body>
 <div id="ndm_load" role="status" aria-live="polite"><div class="ndl_c"><div class="ndl_sp" aria-hidden="true"></div><span>Cargando…</span></div></div>
 <script>/* se quita cuando llega la configuración de la nube (o a los 6 s como máximo) */
-window.ndmListo=function(){var d=document.getElementById('ndm_load');if(!d||d.__fuera)return;d.__fuera=1;d.classList.add('fuera');setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},260)};setTimeout(window.ndmListo,6000);</script>
+window.ndmListo=function(){var d=document.getElementById('ndm_load');if(!d||d.__fuera)return;d.__fuera=1;d.classList.add('fuera');setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},260)};setTimeout(window.ndmListo,6000);try{if(localStorage.getItem('ndm:sysNube')==='1'&&localStorage.getItem('ndm:sys'))document.addEventListener('DOMContentLoaded',function(){setTimeout(window.ndmListo,0)})}catch(e){}</script>
 <div id="login">
 <div class="scene" aria-hidden="true"><div class="world" id="world"><div class="floor"></div></div></div>
 <span id="ndmlink" style="display:none;position:absolute;right:22px;bottom:16px;z-index:2;font-size:13px;font-weight:600;color:var(--red)">New Digital Marketing<a href="#" onclick="ndmPin();return false" title="Volver al inicio de New Digital Marketing.edu" style="color:inherit;text-decoration:none">.edu</a></span>
@@ -4832,7 +4832,7 @@ window.ndmPin=function(){if($('pinbk'))return;const bk=document.createElement('d
 /* ---------- sincronización compartida (si la plataforma la ofrece) ---------- */
 async function startSync(){let db;try{db=await ndmDB()}catch(e){window.ndmListo&&ndmListo();return}if(!db){window.ndmListo&&ndmListo();return}const ref=db.doc('g_cfg/system');let last='',ready=false;
  pushFn=()=>{if(!ready)return;const s=JSON.stringify(shared());if(s!==last){last=s;ref.set({s}).catch(()=>{})}};
- ref.onSnapshot(sn=>{if(sn.metadata&&sn.metadata.hasPendingWrites)return;if(!(sn.metadata&&sn.metadata.fromCache)){if(!ready){ready=true;let rt=0;try{rt=sn.exists?(JSON.parse((sn.data()||{}).s||'{}').t||0):0}catch(e){}if(SYS.t&&(!sn.exists||rt<SYS.t))setTimeout(()=>pushFn&&pushFn(),50);setTimeout(()=>{try{window.ndmIrAlEnlace&&ndmIrAlEnlace()}catch(e){}window.ndmListo&&ndmListo()},30)}}
+ ref.onSnapshot(sn=>{if(sn.metadata&&sn.metadata.hasPendingWrites)return;if(!(sn.metadata&&sn.metadata.fromCache)){if(!ready){ready=true;let rt=0;try{rt=sn.exists?(JSON.parse((sn.data()||{}).s||'{}').t||0):0}catch(e){}if(SYS.t&&(!sn.exists||rt<SYS.t))setTimeout(()=>pushFn&&pushFn(),50);try{localStorage.setItem('ndm:sysNube','1')}catch(e){}setTimeout(()=>{try{window.ndmIrAlEnlace&&ndmIrAlEnlace()}catch(e){}window.ndmListo&&ndmListo()},30)}}
   if(sn.exists){const s=(sn.data()||{}).s;if(s&&s!==last){try{const o=JSON.parse(s);if(o&&Array.isArray(o.patches)&&(o.t||0)>(SYS.t||0)){last=s;SYS.ver=o.ver;SYS.pid=o.pid;SYS.patches=o.patches;SYS.insts=mergeTipo(SYS.insts,Object.assign(blank().insts,o.insts||{}));SYS.cdata=o.cdata||{};SYS.t=o.t;LSset(KEY,JSON.stringify(SYS));applyAll();if(open)render();try{window.ndmIrAlEnlace&&ndmIrAlEnlace()}catch(e){}}}catch(e){}}}},()=>{window.ndmListo&&ndmListo()})}
 
 /* ---------- otra pestaña del mismo navegador guardó cambios: tomarlos ---------- */
