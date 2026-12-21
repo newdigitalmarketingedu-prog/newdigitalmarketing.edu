@@ -272,7 +272,7 @@ async function fire(c){const B='https://www.gstatic.com/firebasejs/10.12.5/';
  await Promise.all([window.firebase.firestore?0:load(B+'firebase-firestore-compat.js'),window.firebase.auth?0:load(B+'firebase-auth-compat.js').catch(()=>{})]);
  const app=firebase.apps.find(a=>a.name==='ndm')||firebase.initializeApp(c,'ndm');
  try{if(app.auth){const au=app.auth();if(!au.currentUser)await Promise.race([au.signInAnonymously(),sleep(7000)])}}catch(e){console.warn('NDM: acceso anónimo de Firebase no activado:',e&&e.message)}
- return app.firestore()}
+ const fs=app.firestore();try{fs.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(e){}return fs}
 /* ---- documentos grandes (logos, imágenes, chats): se guardan en partes ---- */
 const isBig=d=>!!(d&&d.__big&&d.__big.n>0);
 const okw=r=>{window.__dbOk=Date.now();return r},kow=e=>{window.__dbErr=Date.now();throw e};
@@ -2423,9 +2423,12 @@ const FA_URL='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15';
 let faP=null;
 function faLoad(){if(faP)return faP;
  faP=(window.faceapi?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src=FA_URL+'/dist/face-api.js';s.onload=ok;s.onerror=()=>ko(new Error('No se pudo cargar el reconocimiento facial. Revisa la conexión a internet.'));document.head.appendChild(s)}))
-  .then(async()=>{const m=FA_URL+'/model';await faceapi.nets.tinyFaceDetector.loadFromUri(m);await faceapi.nets.faceLandmark68TinyNet.loadFromUri(m);await faceapi.nets.faceRecognitionNet.loadFromUri(m);
+  .then(async()=>{const m=FA_URL+'/model';
+   /* en celulares (sobre todo iPhone) el motor gráfico WebGL suele congelarse: se usa WASM, igual que la marcación */
+   if(window.ndmEsMovil){try{const tf=faceapi.tf;if(tf.setWasmPaths)tf.setWasmPaths('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/');if(tf.getBackend()!=='wasm'){await tf.setBackend('wasm');await tf.ready()}}catch(e){try{await faceapi.tf.setBackend('cpu')}catch(e2){}}}
+   await faceapi.nets.tinyFaceDetector.loadFromUri(m);await faceapi.nets.faceLandmark68TinyNet.loadFromUri(m);await faceapi.nets.faceRecognitionNet.loadFromUri(m);
    /* detector de respaldo (más preciso con lentes o poca luz): se carga después, sin hacer esperar */
-   faceapi.nets.ssdMobilenetv1.loadFromUri(m).catch(()=>{})})
+   if(!window.ndmEsMovil)faceapi.nets.ssdMobilenetv1.loadFromUri(m).catch(()=>{})})
   .catch(e=>{faP=null;throw e});return faP}
 /* ===== Reconocimiento facial en un hilo aparte (Web Worker) =====
    Todo el trabajo pesado (detectar la cara y calcular su «huella») corre fuera de la página, así la plataforma
@@ -2519,7 +2522,10 @@ window.ndmBioCam=async function(){if(BM.st){bioCamStop();return}
  catch(e){bioCamStop();bmMsg('bm_fs',camErrTxt(e),false)}};
 async function bmLeer(){const v=$('bm_v');if(!BM.st||!v||!v.videoWidth){bmMsg('bm_fs','Primero enciende la cámara.',false);return null}
  try{await faLoad()}catch(e){bmMsg('bm_fs',e.message,false);return null}
- const r=await detCaras(v,.5);
+ /* se analiza una foto fija del video (en iPhone leer el video en movimiento puede quedarse colgado) */
+ let fz=v;try{const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);fz=c}catch(e){}
+ let r;try{r=await Promise.race([detCaras(fz,.5),new Promise((_,ko)=>setTimeout(()=>ko(new Error('lento')),35000))])}
+ catch(e){bmMsg('bm_fs','El equipo tardó demasiado en leer el rostro. Cierra otras apps o pestañas y vuelve a presionar «Capturar foto».',false);return null}
  if(!r.length){bmMsg('bm_fs','No se ve ningún rostro. Acércate y mira de frente.',false);return null}
  if(r.length>1){bmMsg('bm_fs','Hay más de una persona frente a la cámara. Debe aparecer solo el alumno.',false);return null}
  const x=r[0],bx=x.detection.box;if(bx.width<v.videoWidth*.18){bmMsg('bm_fs','El rostro está muy lejos. Acércate un poco a la cámara.',false);return null}
@@ -2629,7 +2635,7 @@ function conCam(l){l=String(l||'');if(!l)return'Sin identificar (da permiso a la
  if(/integrated|integrada|facetime|built-?in|internal|interna|user facing|front|frontal|hp truevision|easycamera|hd camera$/i.test(l))return'Integrada';
  if(/usb|\([0-9a-f]{4}:[0-9a-f]{4}\)|webcam|logitech|lifecam|razer|c[0-9]{3,4}\b|brio|aukey|genius|trust|microsoft/i.test(l))return'USB';return'USB u otra'}
 /* celular o tablet (incluye iPad, que se presenta como Mac con pantalla táctil) */
-const ES_MOVIL=/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+const ES_MOVIL=/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));window.ndmEsMovil=ES_MOVIL;
 /* por qué no abre la cámara, dicho en palabras claras */
 function camSinSeguridad(){if(window.isSecureContext&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)return '';
  return 'La cámara solo funciona si la página está abierta con conexión segura (https:// con candado). Ábrela desde https://'+location.host+location.pathname+(location.hash||'')+' en Chrome o Safari.'}
