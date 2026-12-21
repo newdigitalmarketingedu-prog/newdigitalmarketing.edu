@@ -8,10 +8,12 @@
 /* Enlace propio de cada institución: /maria-del-angel  →  /#maria-del-angel
    (GitHub Pages muestra este archivo para cualquier dirección que no exista) */
 (function () {
+  /* sin el punto final en la dirección («…dpdns.org.»), que el certificado no cubre */
+  var host = location.hostname.replace(/\.+$/, '');
   var partes = location.pathname.replace(/\/+$/, '').split('/');
   var slug = (partes.pop() || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
   var base = partes.join('/') + '/';
-  location.replace(base + (slug ? '#' + slug : ''));
+  location.replace('https://' + host + base + (slug ? '#' + slug : ''));
 })();
 </script>
 </head>

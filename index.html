@@ -24,7 +24,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests; object-src 'none'; base-uri 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<script>/* siempre por HTTPS (salvo en la propia computadora) */if(location.protocol==='http:'&&!/^(localhost|127\.|\[::1\])/.test(location.hostname))location.replace('https:'+location.href.slice(5));</script>
+<script>/* siempre por HTTPS (salvo en la propia computadora) y sin el punto final en la dirección («…dpdns.org.»), que el certificado no cubre */(function(){var h=location.hostname,limpio=h.replace(/\.+$/,'');if(limpio!==h||(location.protocol==='http:'&&!/^(localhost|127\.|\[::1\])/.test(h)))location.replace('https://'+limpio+(location.port?':'+location.port:'')+location.pathname+location.search+location.hash)})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SISTEMA DIGITAL ADMINISTRATIVO DE INSTITUCIONES EDUCATIVAS · New Digital Marketing.edu</title>
 <meta name="claude:search" content="Intranet escolar multiinstitución: un portal muestra las instituciones educativas agrupadas en privadas y estatales, cada una con su logo. Al elegir una se abre su inicio de sesión, y dentro el panel se organiza por módulos, empezando por Marketing (CRM, campañas, redes, ROI).">
@@ -5612,7 +5612,7 @@ html body:not(#_) :is(input,select,textarea,.btn,button,.tag),html body:not(#_) 
 /* ===== Enlace propio de cada institución: https://dominio/<identificador> abre directo su inicio de sesión =====
    (el archivo 404.html del sitio convierte /<identificador> en /#<identificador>) */
 (function(){
- const base=()=>location.origin+location.pathname.replace(/[^/]*$/,'');
+ const base=()=>location.protocol+'//'+location.host.replace(/\.+(:\d+)?$/,'$1')+location.pathname.replace(/[^/]*$/,'');
  /* el enlace de una institución abre su inicio de sesión aunque la lista de instituciones llegue de la nube después
     (antes, la primera vez se quedaba en el gestor de instituciones y había que pegar el enlace otra vez) */
  const pedido=(window.__B&&window.__B.h)||location.hash.slice(1);
