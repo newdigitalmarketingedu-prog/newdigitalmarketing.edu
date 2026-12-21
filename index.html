@@ -2515,8 +2515,8 @@ function bmF(){const el=$('bm_f');if(!el||!BM)return;const b=bioD(),e=b.enr[BM.k
 window.BMset=function(k,v){if(!BM)return;if(k==='fmode'&&v!=='c')bioCamStop();BM[k]=v;if(k==='fmode')bmF();else bmH()};
 window.ndmBioCam=async function(){if(BM.st){bioCamStop();return}
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){bmMsg('bm_fs','Este navegador no permite usar la cámara.',false);return}
- try{BM.st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});const v=$('bm_v');v.srcObject=BM.st;v.style.display='block';await v.play();$('bm_cam').textContent='Apagar cámara';bmMsg('bm_fs','Preparando el reconocimiento facial…');await faLoad();bmListo()}
- catch(e){bioCamStop();bmMsg('bm_fs',e&&e.name==='NotAllowedError'?'No hay permiso para usar la cámara: actívalo en el navegador.':(e&&e.message)||'No se pudo abrir la cámara.',false)}};
+ try{if(camSinSeguridad())throw Object.assign(new Error(camSinSeguridad()),{name:'Insegura'});BM.st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});const v=$('bm_v');v.srcObject=BM.st;v.style.display='block';await v.play();$('bm_cam').textContent='Apagar cámara';bmMsg('bm_fs','Preparando el reconocimiento facial…');await faLoad();bmListo()}
+ catch(e){bioCamStop();bmMsg('bm_fs',camErrTxt(e),false)}};
 async function bmLeer(){const v=$('bm_v');if(!BM.st||!v||!v.videoWidth){bmMsg('bm_fs','Primero enciende la cámara.',false);return null}
  try{await faLoad()}catch(e){bmMsg('bm_fs',e.message,false);return null}
  const r=await detCaras(v,.5);
@@ -2628,8 +2628,21 @@ function conCam(l){l=String(l||'');if(!l)return'Sin identificar (da permiso a la
  if(/bluetooth/i.test(l))return'Bluetooth';if(/obs|virtual|snap camera|manycam|xsplit/i.test(l))return'Virtual (programa)';
  if(/integrated|integrada|facetime|built-?in|internal|interna|user facing|front|frontal|hp truevision|easycamera|hd camera$/i.test(l))return'Integrada';
  if(/usb|\([0-9a-f]{4}:[0-9a-f]{4}\)|webcam|logitech|lifecam|razer|c[0-9]{3,4}\b|brio|aukey|genius|trust|microsoft/i.test(l))return'USB';return'USB u otra'}
+/* celular o tablet (incluye iPad, que se presenta como Mac con pantalla táctil) */
+const ES_MOVIL=/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+/* por qué no abre la cámara, dicho en palabras claras */
+function camSinSeguridad(){if(window.isSecureContext&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)return '';
+ return 'La cámara solo funciona si la página está abierta con conexión segura (https:// con candado). Ábrela desde https://'+location.host+location.pathname+(location.hash||'')+' en Chrome o Safari.'}
+function camErrTxt(e){const n=e&&e.name||'';
+ if(n==='NotAllowedError'||n==='SecurityError'||n==='PermissionDeniedError')return ES_MOVIL?'No hay permiso para usar la cámara. Toca el candado junto a la dirección › Permisos › Cámara › Permitir, y vuelve a cargar la página.':'No hay permiso para usar la cámara: actívalo en el candado junto a la dirección y vuelve a cargar la página.';
+ if(n==='NotReadableError'||n==='TrackStartError'||n==='AbortError')return 'La cámara está ocupada por otra aplicación (por ejemplo WhatsApp, Zoom o la app de cámara). Ciérrala e inténtalo otra vez.';
+ if(n==='NotFoundError'||n==='DevicesNotFoundError'||n==='OverconstrainedError')return 'No se encontró una cámara disponible en este equipo.';
+ return camSinSeguridad()||(e&&e.message)||'No se pudo abrir la cámara.'}
+window.ndmCamErrTxt=camErrTxt;
 async function eqCams(){try{if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices){EQ.cams=[];return EQ.cams}const d=await navigator.mediaDevices.enumerateDevices();
- EQ.cams=d.filter(x=>x.kind==='videoinput').map((x,i)=>({id:x.deviceId||('cam'+i),n:x.label||('Cámara '+(i+1)),con:conCam(x.label)}))}catch(e){EQ.cams=[]}return EQ.cams}
+ EQ.cams=d.filter(x=>x.kind==='videoinput').map((x,i)=>({id:x.deviceId||('cam'+i),n:x.label||('Cámara '+(i+1)),con:conCam(x.label)}));
+ /* en un celular o tablet solo se usa la cámara frontal (las demás miran hacia atrás y no se pueden abrir a la vez) */
+ if(ES_MOVIL&&EQ.cams.length){const f=EQ.cams.find(c=>/front|frontal|delanter|user|selfie/i.test(c.n));EQ.cams=[{id:'frontal',n:f&&f.n&&!/^Cámara \d/.test(f.n)?f.n:'Cámara frontal',con:'Integrada'}]}}catch(e){EQ.cams=[]}return EQ.cams}
 /* actividad: lecturas de hoy y última lectura por equipo */
 function eqUso(id,nombre,tipo,con,uso,ok){const f=hoy(),k=estId()+'|'+id,a=EQ.act[k]&&EQ.act[k].f===f?EQ.act[k]:(EQ.act[k]={f,hoy:0,ult:''});a.ult=eqHm();if(ok)a.hoy++;a.n=nombre;a.tipo=tipo;a.con=con;a.uso=uso;eqPub(true);try{eqPinta()}catch(e){}}
 function eqLista(){const L2=[],f=hoy(),A=k=>{const a=EQ.act[estId()+'|'+k];return a&&a.f===f?a:{hoy:0,ult:''}},on=id=>!!(BA.cams&&BA.cams[id])||QR.camId===id&&!!QR.stream;
@@ -2714,7 +2727,11 @@ function bioAsStop(){BA.hOn=false;BA.stop++;BA.starting=0;Object.values(BA.cams|
 /* apaga de verdad una cámara: detiene el reloj y la señal, suelta el <video> y quita su recuadro */
 function camApaga(c){try{if(c.mstp&&FW)FW.postMessage({cmd:'stop',cam:c.id})}catch(e){}try{WT.clear(c.t)}catch(e){}try{c.st.getTracks().forEach(t=>t.stop())}catch(e){}try{if(c.v){c.v.pause();c.v.srcObject=null}}catch(e){}c.ic=null;if(c.box)c.box.remove()}
 async function baCam(c,caras,umbral,tok){const g=$('ba_cams')||document.body;let st;
- try{st=await navigator.mediaDevices.getUserMedia({video:{deviceId:c.id&&!/^cam\d/.test(c.id)?{exact:c.id}:undefined,width:{ideal:640},height:{ideal:480}},audio:false})}catch(e){return false}
+ const sinId=!c.id||c.id==='frontal'||/^cam\d/.test(c.id),tam={width:{ideal:640},height:{ideal:480}};
+ try{if(camSinSeguridad())throw Object.assign(new Error(camSinSeguridad()),{name:'Insegura'});
+  try{st=await navigator.mediaDevices.getUserMedia({video:sinId?Object.assign({facingMode:'user'},tam):Object.assign({deviceId:{exact:c.id}},tam),audio:false})}
+  catch(e){if(sinId||e.name==='NotAllowedError'||e.name==='SecurityError')throw e;st=await navigator.mediaDevices.getUserMedia({video:Object.assign({facingMode:'user'},tam),audio:false})}}
+ catch(e){BA.camErr=e;return false}
  /* si se presionó «Detener» mientras la cámara encendía, se apaga al instante */
  if(tok!=null&&BA.stop!==tok){st.getTracks().forEach(x=>x.stop());return false}
  if(BA.cams[c.id])camApaga(BA.cams[c.id]);
@@ -2768,7 +2785,7 @@ window.ndmBioAsToggle=async function(auto){if(bioAsOn()||BA.starting){bioAsStop(
  const b=bioD(),F=bioF(),gente=bioGente(),porK={};gente.forEach(p=>porK[p.t+'|'+p.n]=p);BA.cams={};
  const caras=Object.entries(F).filter(([k,x])=>x&&x.d&&porK[k]).flatMap(([k,x])=>[x.d,...(Array.isArray(x.ds)?x.ds:[])].map(s=>({p:porK[k],k,v:vUnpack(s)}))),huellas=Object.entries(F).filter(([k,x])=>x&&x.ht&&porK[k]).flatMap(([k,x])=>Object.values(x.ht).map(t=>({p:porK[k],t})));
  {const bt=$('ba_btn');if(bt)bt.textContent='Detener marcación'}let n=0;
- if(b.met.facial&&caras.length){if(!EQ.cams.length)await eqCams();
+ if(b.met.facial&&caras.length){BA.camErr=null;if(!EQ.cams.length||ES_MOVIL)await eqCams();
   if(EQ.cams.length){bmMsg('ba_st','Preparando el reconocimiento facial…');BA.wk=false;try{await faWorker();BA.wk=true}catch(e){BA.wk=false}
    if(!BA.wk)try{await faLoad()}catch(e){bmMsg('ba_st',e.message,false)}
    if(BA.stop!==tok)return;
@@ -2777,7 +2794,7 @@ window.ndmBioAsToggle=async function(auto){if(bioAsOn()||BA.starting){bioAsStop(
  if(BA.stop!==tok)return;BA.starting=0;
  if(b.met.huella&&huellas.length&&EQ.usb!==false){BA.hOn=true;n++;bioHLoop(huellas,BA.stop)}
  if(n)baFlag(true);if(n)bmMsg('ba_st','Marcación activa'+(Object.keys(BA.cams).length?' en '+Object.keys(BA.cams).length+' cámara'+(Object.keys(BA.cams).length>1?'s':''):'')+(BA.hOn?(Object.keys(BA.cams).length?' y':'')+' en el lector de huella':'')+'.',true);
- else{const bt=$('ba_btn');if(bt)bt.textContent='Iniciar marcación';bmMsg('ba_st',caras.length||huellas.length?(auto?'No se pudo iniciar sola: presiona «Iniciar marcación».':'No hay un lector conectado (o falta el permiso de la cámara).'):'Aún no hay rostros ni huellas registrados: regístralos en «Configuración biométrica».',false)}
+ else{const bt=$('ba_btn');if(bt)bt.textContent='Iniciar marcación';bmMsg('ba_st',caras.length||huellas.length?(BA.camErr||camSinSeguridad()?camErrTxt(BA.camErr):auto?'No se pudo iniciar sola: presiona «Iniciar marcación».':'No hay un lector conectado (o falta el permiso de la cámara).'):'Aún no hay rostros ni huellas registrados: regístralos en «Configuración biométrica».',false)}
  eqPub(true);eqPinta()};
 async function bioHLoop(H,tk){const b=bioD(),u=b.hu.url,mu=u.replace(/SGIFPCapture/i,'SGIMatchScore'),fmt=b.hu.formato==='ANSI 378'?'ANSI':'ISO',minS={Baja:60,Media:90,Alta:120,'Muy alta':150}[b.hu.seg]||90,post=(url,body)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body}).then(r=>r.json());
  let fallos=0;while(BA.hOn&&tk===BA.stop){let j;try{j=await post(u,'Timeout=8000&Quality=50&licstr=&templateFormat='+fmt);fallos=0}catch(e){if(++fallos>=3){BA.hOn=false;EQ.usb=false;bmMsg('ba_st','Se perdió la conexión con el lector de huella.',false);eqPub(true);eqPinta();return}await new Promise(r=>setTimeout(r,1500));continue}
