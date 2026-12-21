@@ -2719,7 +2719,9 @@ window.ndmBioActivo=()=>bioAsOn();
 function baHold(){const on=bioAsOn(),g=$('ba_cams');let h=$('ba_hold');
  if(!on){if(h)h.remove();return}
  if(!h){h=document.createElement('div');h.id='ba_hold';h.innerHTML='<div class="bah_hd"><span class="bah_dot"></span><b>Marcación biométrica activa</b></div><div class="bah_v"></div><div class="bah_last">'+(BA.ultH||'<span class="bah_nada">Aún no hay lecturas.</span>')+'</div><div class="bah_bt"><button class="btn g" type="button" onclick="ndmSub(\'asistencia\',\'biom\')">Ver</button><button class="btn" type="button" onclick="ndmBioAsToggle()">Detener</button></div><div class="bah_msg"></div>';document.body.appendChild(h)}
- const dest=g||h.querySelector('.bah_v');Object.values(BA.cams||{}).forEach(o=>{if(o.box&&o.box.parentNode!==dest){dest.appendChild(o.box)}try{if(g){if(o.v.paused)o.v.play()}else if(!o.v.paused&&(o.mstp||o.ic))o.v.pause()}catch(e){}});
+ /* en celulares la cámara no se oculta del todo (iPhone deja de enviar imagen de un video oculto): queda en un recuadro diminuto */
+ let tiny=null;if(!g&&ES_MOVIL){tiny=$('ba_vtiny');if(!tiny){tiny=document.createElement('div');tiny.id='ba_vtiny';tiny.setAttribute('aria-hidden','true');tiny.style.cssText='position:fixed;left:0;bottom:0;width:4px;height:3px;overflow:hidden;opacity:.01;pointer-events:none;z-index:1';document.body.appendChild(tiny)}}
+ const dest=g||tiny||h.querySelector('.bah_v');Object.values(BA.cams||{}).forEach(o=>{if(o.box&&o.box.parentNode!==dest){dest.appendChild(o.box)}try{if(g){if(o.v.paused)o.v.play()}else if(!o.v.paused&&(o.mstp||o.ic))o.v.pause()}catch(e){}});
  const dsp=g?'none':'';if(h.style.display!==dsp)h.style.display=dsp;const m=h.querySelector('.bah_msg');if(m){const nC=Object.keys(BA.cams||{}).length,tx=(nC?nC+' cámara'+(nC>1?'s':''):'')+(BA.hOn?(nC?' · ':'')+'lector de huella':'');if(m.textContent!==tx)m.textContent=tx}
  if(g){const bt=$('ba_btn');if(bt&&bt.textContent!=='Detener marcación')bt.textContent='Detener marcación'}}
 setInterval(baHold,1000);
@@ -2792,7 +2794,7 @@ window.ndmBioAsToggle=async function(auto){if(bioAsOn()||BA.starting){bioAsStop(
  const caras=Object.entries(F).filter(([k,x])=>x&&x.d&&porK[k]).flatMap(([k,x])=>[x.d,...(Array.isArray(x.ds)?x.ds:[])].map(s=>({p:porK[k],k,v:vUnpack(s)}))),huellas=Object.entries(F).filter(([k,x])=>x&&x.ht&&porK[k]).flatMap(([k,x])=>Object.values(x.ht).map(t=>({p:porK[k],t})));
  {const bt=$('ba_btn');if(bt)bt.textContent='Detener marcación'}let n=0;
  if(b.met.facial&&caras.length){BA.camErr=null;if(!EQ.cams.length||ES_MOVIL)await eqCams();
-  if(EQ.cams.length){bmMsg('ba_st','Preparando el reconocimiento facial…');BA.wk=false;try{await faWorker();BA.wk=true}catch(e){BA.wk=false}
+  if(EQ.cams.length){bmMsg('ba_st','Preparando el reconocimiento facial…');BA.wk=false;try{/* iPhone y celulares sin lectura directa de la cámara: se usa el mismo método que el registro (probado en el equipo) */if(ES_MOVIL&&!window.MediaStreamTrackProcessor)throw 0;await faWorker();BA.wk=true}catch(e){BA.wk=false}
    if(!BA.wk)try{await faLoad()}catch(e){bmMsg('ba_st',e.message,false)}
    if(BA.stop!==tok)return;
    if(BA.wk||window.faceapi){for(const c of EQ.cams.filter(c=>!/^Virtual/.test(c.con)||EQ.cams.length===1)){if(BA.stop!==tok)return;if(await baCam(c,caras,b.fa.umbral,tok))n++}
